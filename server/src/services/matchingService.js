@@ -76,6 +76,12 @@ function makeSteps(kind, items, seasonings) {
     { title: '간 맞추기', instruction: `${soy ? '간장 몇 방울' : salt ? '소금 한 꼬집' : seasoning}으로 간을 맞춥니다. 불을 끄고 잔열로 20~30초 더 익히면 부드럽게 마무리됩니다.`, timerSeconds: 30 }
   ];
 
+  if (kind === 'noodleSoup') return [
+    prep,
+    { title: '국물과 건더기 끓이기', instruction: '냄비에 물 450~500ml를 붓고 중불로 끓입니다. ' + (veg.join(', ') || protein || tofu || '손질한 재료') + ' 중 단단한 재료를 먼저 넣고 2~3분 끓입니다. 고기나 해산물이 있다면 이 단계에서 속까지 익혀 주세요.', timerSeconds: 180 },
+    { title: '면 넣고 익히기', instruction: (noodles || '면') + '을 넣고 포장지에 적힌 시간만큼 끓입니다. 라면이면 면이 풀리도록 젓가락으로 한두 번 저어 주세요. 달걀이나 두부가 있다면 마지막 1~2분에 넣습니다.', timerSeconds: 240 },
+    { title: '국물 간 맞추기', instruction: (seasonings.length ? seasoning : '선택한 양념') + '으로 간을 맞춥니다. 라면 스프를 사용하는 경우 한 번에 다 넣지 말고 절반부터 넣어 맛을 보세요. 면이 알맞게 익고 건더기까지 뜨거워지면 불을 끕니다.', timerSeconds: 60 }
+  ];
   if (kind === 'noodle') return [
     prep,
     { title: '면 삶기', instruction: `냄비에 물을 끓이고 ${noodles || '면'}을 넣습니다. 제품 포장지의 조리 시간보다 1분 짧게 익힌 뒤 면수는 반 컵 정도 남기고 물을 따라냅니다. 라면이라면 스프는 전부 넣기 전에 간을 보세요.`, timerSeconds: 240 },
@@ -169,7 +175,7 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
     id: `pantry-${index}-${recipe.kind}-${recipe.key.replace(/[^a-z0-9가-힣|]/gi, '')}`,
     title: recipe.title,
     summary: recipe.summary,
-    cookTime: recipe.kind === 'soup' ? 15 : recipe.kind === 'noodle' ? 12 : recipe.kind === 'friedRice' ? 12 : 10,
+    cookTime: recipe.kind === 'soup' ? 15 : (recipe.kind === 'noodle' || recipe.kind === 'noodleSoup') ? 12 : recipe.kind === 'friedRice' ? 12 : 10,
     tool,
     required: recipe.used.map(name => ({ name, qty: 1 })),
     seasonings: pantry.map(name => ({ name, qty: 1 })),
