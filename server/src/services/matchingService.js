@@ -46,6 +46,16 @@ function buildSteps(kind,items,seasonings,tool){
   {title:'단백질 재료 먼저 익히기',instruction:`고기나 생선이 있다면 ${cook}에서 먼저 충분히 익힙니다. 겉면만 익히지 말고 가장 두꺼운 부분까지 익혀 주세요.`,timerSeconds:240},
   {title:'채소 넣고 마무리',instruction:`채소를 넣어 익히고 ${season}으로 간을 맞춥니다. ${finish}`,timerSeconds:180}
  ];
+ if(kind==='saute')return [
+  {title:'재료 순서대로 넣기',instruction:`${names}을 익는 데 오래 걸리는 순서대로 ${cook}에 넣습니다.`,timerSeconds:90},
+  {title:'골고루 익히기',instruction:`재료를 저어 가며 익힙니다. ${oil?'선택한 식용유를 소량 사용해도 좋아요.':'수분이 부족하면 불을 낮춰 타지 않게 합니다.'}`,timerSeconds:240},
+  {title:'양념하고 마무리',instruction:`${season}으로 간을 맞추고 ${finish}`,timerSeconds:90}
+ ];
+ if(kind==='mugMix')return [
+  {title:'용기에 재료 담기',instruction:`${names}을 작게 썰어 전자레인지 사용 가능 용기에 담습니다.`,timerSeconds:60},
+  {title:'나누어 가열하기',instruction:'뚜껑을 느슨하게 덮고 1분씩 나누어 가열합니다. 중간에 저어 주고 김이 빠질 공간을 남겨 주세요.',timerSeconds:120},
+  {title:'익힘 확인',instruction:`${season}으로 간을 맞추고 가장 단단한 재료가 속까지 익었는지 확인합니다.`,timerSeconds:60}
+ ];
  if(kind==='roast')return [
   {title:'재료 펼쳐 익히기',instruction:`${names}을 비슷한 크기로 썰어 ${cook}에 겹치지 않게 담습니다. ${oil?'선택한 식용유를 소량 둘러도 좋아요.':'약불에서 천천히 익힙니다.'}`,timerSeconds:180},
   {title:'뒤집어 골고루 익히기',instruction:'재료를 뒤집거나 저어 한쪽만 타지 않게 합니다. 단단한 재료는 뚜껑을 덮어 속까지 익혀 주세요.',timerSeconds:180},
@@ -105,14 +115,14 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
  const fallback=tool==='프라이팬'?[
   ['mix','냉장고 재료 한 팬 볶음','여러 재료를 익는 순서에 맞춰 볶는 메뉴',nonStaples.length?nonStaples:ranked],
   ['roast','재료 듬뿍 노릇 구이','재료를 넓게 펼쳐 식감을 살리는 메뉴',nonStaples.length?nonStaples:ranked],
-  ['protein','재료 함께 익힌 한 접시','보유한 재료를 한 번에 익혀 먹는 메뉴',nonStaples.length?nonStaples:ranked]
+  ['saute','재료 순서대로 익힌 한 접시','보유한 재료를 한 번에 익혀 먹는 메뉴',nonStaples.length?nonStaples:ranked]
  ]:tool==='냄비'?[
   ['soup','냉장고 재료 한 냄비 국','여러 재료를 함께 끓이는 따뜻한 메뉴',nonStaples.length?nonStaples:ranked],
   ['braise','재료 듬뿍 자작 조림','적은 물로 재료의 맛을 살려 익히는 메뉴',nonStaples.length?nonStaples:ranked],
   ['mix','한 냄비 재료 요리','재료를 넣는 순서를 조절해 익히는 메뉴',nonStaples.length?nonStaples:ranked]
  ]:[
   ['steam','냉장고 재료 간편찜','재료를 한 용기에 담아 나누어 익히는 메뉴',nonStaples.length?nonStaples:ranked],
-  ['egg','전자레인지 재료 익힘 요리','용기에 재료를 담아 중간 확인하며 익히는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['mugMix','전자레인지 재료 익힘 요리','용기에 재료를 담아 중간 확인하며 익히는 메뉴',nonStaples.length?nonStaples:ranked],
   ['mix','머그컵 한 끼 요리','재료를 한 용기에서 간편하게 익히는 메뉴',nonStaples.length?nonStaples:ranked]
  ];
  for(const item of fallback){if(pool.length>=3)break;add(...item);}
