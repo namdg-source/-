@@ -167,13 +167,13 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
       add('friedRice', `${main} 볶음밥`, '밥과 냉장고 재료를 한 팬에 볶는 간단한 한 그릇', used);
     }
     if (sausage && veg.length) add('sausageVeg', `${veg[0]} ${sausage} 볶음`, '소시지와 남은 채소를 함께 볶아 밥반찬으로 먹기 좋은 메뉴', [sausage, ...veg.slice(0, 3)]);
-    if (tofu && kimchi) add('tofuKimchi', '두부 김치 볶음', '두부와 김치를 팬 하나로 데워 만드는 간단한 반찬 겸 한 끼', [tofu, kimchi, ...veg.slice(0, 1)]);
+    if (tofu && kimchi) add('tofuKimchi', '두부김치', '두부와 김치를 팬 하나로 데워 만드는 간단한 반찬 겸 한 끼', [tofu, kimchi, ...veg.slice(0, 1)]);
     if (egg && veg.length) add('eggVeg', `${veg[0]} 달걀 볶음`, '채소와 달걀을 부드럽게 익혀 밥과 곁들이기 좋은 메뉴', [egg, ...veg.slice(0, 3)]);
     if (noodles) add('noodle', `${noodles} 채소 볶음면`, '면과 남은 채소를 함께 볶는 간단한 면 요리', [noodles, sausage || protein || egg, ...veg.slice(0, 2)].filter(Boolean));
     if (potato && (egg || sausage || veg.length)) add('potato', `${potato} ${sausage || egg || veg[0]} 볶음`, '감자를 먼저 익힌 뒤 다른 재료와 마무리하는 든든한 메뉴', [potato, sausage || egg || protein, ...veg.slice(0, 2)].filter(Boolean));
     if (veg.length >= 2) add('simpleVeg', `${veg[0]} ${veg[1]} 볶음`, '남은 채소를 익는 순서에 맞춰 볶는 가장 간단한 메뉴', veg.slice(0, 4));
   } else if (tool === '냄비') {
-    if (noodles) add('noodle', `${noodles} ${veg[0] || tofu || egg || '간단'} 국물면`, '냄비 하나로 끓이는 간단한 면 요리', [noodles, ...veg.slice(0, 2), tofu || egg || sausage].filter(Boolean));
+    if (noodles) add('noodleSoup', `${veg[0] ? veg[0] + ' ' : ''}${noodles}`, '냄비 하나로 끓이는 면 요리', [noodles, ...veg.slice(0, 2), tofu || egg || sausage].filter(Boolean));
     if (tofu && (kimchi || veg.length)) add('soup', kimchi ? '두부 김치찌개' : '두부 채소국', '두부와 냉장고 채소를 넣고 끓이는 한 냄비 국물 요리', [tofu, kimchi, ...veg.slice(0, 2)].filter(Boolean));
     if (potato && veg.length) add('soup', hasSeasoning(pantry, ['된장']) ? `${potato} ${veg[0]} 된장국` : `${potato} ${veg[0]} 맑은국`, '감자와 남은 채소를 넣어 끓이는 간단한 국', [potato, ...veg.slice(0, 2)]);
     if (egg && veg.length) add('soup', `${veg[0]} 달걀국`, '채소를 끓인 뒤 달걀을 풀어 넣는 간단한 국', [egg, ...veg.slice(0, 2)]);
@@ -214,7 +214,7 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
       ]
     : [
         { kind: 'microwave', suffix: '찜', summary: '전자레인지용 용기 하나로 만드는 찜 요리' },
-        { kind: 'microwave', suffix: '달걀찜', summary: '달걀과 선택한 재료를 함께 익히는 요리' },
+        { kind: 'microwave', suffix: '재료찜', summary: '선택한 재료를 용기 하나로 익히는 찜 요리' },
         { kind: 'microwave', suffix: '채소찜', summary: '선택한 채소를 용기 하나로 익히는 요리' }
       ];
 
