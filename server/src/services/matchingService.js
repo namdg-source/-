@@ -220,6 +220,7 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
     if (recipes.some(x => x.title === title)) continue;
     recipes.push({
       kind: plan.kind,
+      key: fallbackUsed.map(normalizeIngredient).sort().join('|') + '|' + plan.kind,
       title,
       summary: plan.summary,
       used: fallbackUsed
