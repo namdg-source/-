@@ -188,7 +188,13 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
   const matchesPreference = recipe => !preferredInPantry.length || recipe.used.some(x =>
     preferredInPantry.some(p => normalizeIngredient(x) === normalizeIngredient(p))
   );
-  const recipes = items.filter(matchesPreference).slice(0, 3);
+  // 선호 재료가 포함된 메뉴를 우선 노출하고, 선호 재료가 여러 개면 더 많이 포함한 메뉴를 앞에 둡니다.
+  const preferenceScore = recipe => preferredInPantry.filter(p =>
+    recipe.used.some(x => normalizeIngredient(x) === normalizeIngredient(p))
+  ).length;
+  const recipes = items.filter(matchesPreference)
+    .sort((a, b) => preferenceScore(b) - preferenceScore(a))
+    .slice(0, 3);
 
   // 기존 조합으로 3개가 채워지지 않으면, 먼저 먹을 재료를 반드시 포함한 현실적인 기본 조리법으로 보충합니다.
   const mainIngredient = preferredInPantry[0] || ranked[0];
@@ -196,20 +202,20 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
   const fallbackUsed = cleanItems([mainIngredient, ...otherIngredients.slice(0, 2)]);
   const fallbackPlans = tool === '냄비'
     ? [
-        { kind: 'soup', suffix: '간단국', summary: '선택한 재료를 넣고 끓이는 기본 국물 요리' },
-        { kind: 'potStew', suffix: '한 냄비 조림', summary: '물과 양념을 조금 넣고 재료를 부드럽게 익히는 요리' },
-        { kind: 'potStew', suffix: '자작 조림', summary: '국물을 적게 잡아 재료에 간이 배도록 익히는 요리' }
+        { kind: 'soup', suffix: '국', summary: '선택한 재료를 넣고 끓이는 기본 국물 요리' },
+        { kind: 'potStew', suffix: '조림', summary: '물과 양념을 넣고 재료를 익혀 만드는 조림' },
+        { kind: 'potStew', suffix: '찌개', summary: '재료와 국물을 함께 끓이는 한 냄비 요리' }
       ]
     : tool === '프라이팬'
     ? [
-        { kind: 'simpleVeg', suffix: '볶음', summary: '팬 하나로 재료를 익혀 간단히 먹는 볶음 요리' },
-        { kind: 'panSteam', suffix: '촉촉한 팬찜', summary: '물을 조금 넣고 뚜껑을 덮어 재료를 익히는 요리' },
-        { kind: 'panBraised', suffix: '간단 조림', summary: '물을 조금 넣고 졸여 재료에 간을 배게 하는 요리' }
+        { kind: 'simpleVeg', suffix: '볶음', summary: '팬 하나로 재료를 익혀 만드는 볶음 요리' },
+        { kind: 'panSteam', suffix: '찜', summary: '물을 조금 넣고 뚜껑을 덮어 익히는 찜 요리' },
+        { kind: 'panBraised', suffix: '조림', summary: '물을 조금 넣고 졸여 만드는 조림 요리' }
       ]
     : [
-        { kind: 'microwave', suffix: '전자레인지 찜', summary: '전자레인지용 용기 하나로 나누어 익히는 간편 요리' },
-        { kind: 'microwave', suffix: '촉촉한 간편 익힘', summary: '물을 조금 더해 수분을 유지하며 익히는 요리' },
-        { kind: 'microwave', suffix: '한 그릇 찜', summary: '재료를 한 용기에 담아 익히는 간단한 한 끼' }
+        { kind: 'microwave', suffix: '찜', summary: '전자레인지용 용기 하나로 만드는 찜 요리' },
+        { kind: 'microwave', suffix: '달걀찜', summary: '달걀과 선택한 재료를 함께 익히는 요리' },
+        { kind: 'microwave', suffix: '채소찜', summary: '선택한 채소를 용기 하나로 익히는 요리' }
       ];
 
   for (const plan of fallbackPlans) {
