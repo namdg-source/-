@@ -96,6 +96,20 @@ function makeSteps(kind, items, seasonings) {
     { title: '간 맞추기', instruction: `${seasoning}으로 간을 맞춥니다. 감자 가운데까지 젓가락이 부드럽게 들어가고 다른 재료도 충분히 익었는지 확인한 뒤 불을 끕니다.`, timerSeconds: 60 }
   ];
 
+  if (kind === 'panSteam') return [
+    prep,
+    { title: '팬에 담고 수분 더하기', instruction: `손질한 ${items.join(', ')}을 팬에 넓게 펼칩니다. 물 2~3큰술을 가장자리에 붓고 뚜껑을 덮어 중약불로 가열합니다. 기름을 사용하지 않아도 재료 자체의 수분으로 익힐 수 있습니다.`, timerSeconds: 180 },
+    { title: '속까지 익히기', instruction: '중간에 한 번 뒤집거나 섞고 다시 뚜껑을 덮어 2~3분 익힙니다. 감자·당근처럼 단단한 재료는 젓가락이 들어갈 때까지 물을 조금씩 보충하며 더 익혀 주세요.', timerSeconds: 180 },
+    { title: '간 맞추기', instruction: `${seasoning}으로 간을 맞추고 수분이 너무 많으면 뚜껑을 열어 30초 정도 날립니다. 가장 두꺼운 재료를 잘라 중심까지 익었는지 확인합니다.`, timerSeconds: 60 }
+  ];
+
+  if (kind === 'panBraised' || kind === 'potStew') return [
+    prep,
+    { title: '재료와 물 넣기', instruction: `${kind === 'potStew' ? '냄비' : '깊이가 있는 팬'}에 ${items.join(', ')}을 넣고 물을 ${kind === 'potStew' ? '250~300ml' : '4~5큰술'} 붓습니다. 단단한 재료는 아래쪽에 놓고 뚜껑을 덮어 중약불로 끓입니다.`, timerSeconds: 240 },
+    { title: '재료 익히기', instruction: `${kind === 'potStew' ? '중불로 끓기 시작하면 중약불로 낮춰' : '중약불을 유지해'} 4~6분 익힙니다. 중간에 한 번 뒤집고 바닥에 물이 부족하면 1~2큰술씩 보충해 타지 않게 합니다.`, timerSeconds: 300 },
+    { title: '국물 졸이고 마무리', instruction: `${seasoning}으로 간을 맞춥니다. 뚜껑을 열고 원하는 만큼 국물을 졸인 뒤, 재료의 가장 두꺼운 부분까지 익었는지 확인합니다.`, timerSeconds: 120 }
+  ];
+
   if (kind === 'simpleVeg') return [
     prep,
     { title: '단단한 재료부터 익히기', instruction: `팬을 중불로 30초 예열합니다. ${oil ? '식용유 1작은술을 두르거나' : '물 1~2큰술을 넣고'} 당근·감자처럼 단단한 재료가 있다면 먼저 넣어 2분 익힙니다.`, timerSeconds: 120 },
@@ -170,8 +184,49 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
     if (potato) add('microwave', `${potato} 간편 익힘`, '감자를 얇게 썰어 전자레인지로 익히는 간단한 메뉴', [potato, ...veg.slice(0, 2)]);
   }
 
-  const recipes = items.slice(0, 3);
-  return recipes.map((recipe, index) => ({
+  const preferredInPantry = preferred.filter(p => all.some(x => normalizeIngredient(x) === normalizeIngredient(p)));
+  const matchesPreference = recipe => !preferredInPantry.length || recipe.used.some(x =>
+    preferredInPantry.some(p => normalizeIngredient(x) === normalizeIngredient(p))
+  );
+  const recipes = items.filter(matchesPreference).slice(0, 3);
+
+  // 기존 조합으로 3개가 채워지지 않으면, 먼저 먹을 재료를 반드시 포함한 현실적인 기본 조리법으로 보충합니다.
+  const mainIngredient = preferredInPantry[0] || ranked[0];
+  const otherIngredients = ranked.filter(x => normalizeIngredient(x) !== normalizeIngredient(mainIngredient));
+  const fallbackUsed = cleanItems([mainIngredient, ...otherIngredients.slice(0, 2)]);
+  const fallbackPlans = tool === '냄비'
+    ? [
+        { kind: 'soup', suffix: '간단국', summary: '선택한 재료를 넣고 끓이는 기본 국물 요리' },
+        { kind: 'potStew', suffix: '한 냄비 조림', summary: '물과 양념을 조금 넣고 재료를 부드럽게 익히는 요리' },
+        { kind: 'potStew', suffix: '자작 조림', summary: '국물을 적게 잡아 재료에 간이 배도록 익히는 요리' }
+      ]
+    : tool === '프라이팬'
+    ? [
+        { kind: 'simpleVeg', suffix: '볶음', summary: '팬 하나로 재료를 익혀 간단히 먹는 볶음 요리' },
+        { kind: 'panSteam', suffix: '촉촉한 팬찜', summary: '물을 조금 넣고 뚜껑을 덮어 재료를 익히는 요리' },
+        { kind: 'panBraised', suffix: '간단 조림', summary: '물을 조금 넣고 졸여 재료에 간을 배게 하는 요리' }
+      ]
+    : [
+        { kind: 'microwave', suffix: '전자레인지 찜', summary: '전자레인지용 용기 하나로 나누어 익히는 간편 요리' },
+        { kind: 'microwave', suffix: '촉촉한 간편 익힘', summary: '물을 조금 더해 수분을 유지하며 익히는 요리' },
+        { kind: 'microwave', suffix: '한 그릇 찜', summary: '재료를 한 용기에 담아 익히는 간단한 한 끼' }
+      ];
+
+  for (const plan of fallbackPlans) {
+    if (recipes.length >= 3) break;
+    const title = fallbackUsed.length > 1
+      ? `${fallbackUsed[0]} ${fallbackUsed[1]} ${plan.suffix}`
+      : `${fallbackUsed[0]} ${plan.suffix}`;
+    if (recipes.some(x => x.title === title)) continue;
+    recipes.push({
+      kind: plan.kind,
+      title,
+      summary: plan.summary,
+      used: fallbackUsed
+    });
+  }
+
+  return recipes.slice(0, 3).map((recipe, index) => ({
     id: `pantry-${index}-${recipe.kind}-${recipe.key.replace(/[^a-z0-9가-힣|]/gi, '')}`,
     title: recipe.title,
     summary: recipe.summary,
@@ -180,7 +235,7 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
     required: recipe.used.map(name => ({ name, qty: 1 })),
     seasonings: pantry.map(name => ({ name, qty: 1 })),
     optional: [],
-    steps: makeSteps(recipe.kind, recipe.used, pantry),
+    steps: recipe.steps || makeSteps(recipe.kind, recipe.used, pantry),
     why: `보유 재료 ${recipe.used.join('·')} 활용${preferred.length ? ' · 먼저 먹고 싶은 재료 반영' : ''}`,
     source: { type: '재료 조합 추천', name: '한끼어때 간단 레시피', verified: false }
   }));
