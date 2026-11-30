@@ -46,6 +46,16 @@ function buildSteps(kind,items,seasonings,tool){
   {title:'단백질 재료 먼저 익히기',instruction:`고기나 생선이 있다면 ${cook}에서 먼저 충분히 익힙니다. 겉면만 익히지 말고 가장 두꺼운 부분까지 익혀 주세요.`,timerSeconds:240},
   {title:'채소 넣고 마무리',instruction:`채소를 넣어 익히고 ${season}으로 간을 맞춥니다. ${finish}`,timerSeconds:180}
  ];
+ if(kind==='roast')return [
+  {title:'재료 펼쳐 익히기',instruction:`${names}을 비슷한 크기로 썰어 ${cook}에 겹치지 않게 담습니다. ${oil?'선택한 식용유를 소량 둘러도 좋아요.':'약불에서 천천히 익힙니다.'}`,timerSeconds:180},
+  {title:'뒤집어 골고루 익히기',instruction:'재료를 뒤집거나 저어 한쪽만 타지 않게 합니다. 단단한 재료는 뚜껑을 덮어 속까지 익혀 주세요.',timerSeconds:180},
+  {title:'간 맞추기',instruction:`${season}으로 간을 맞추고 ${finish}`,timerSeconds:90}
+ ];
+ if(kind==='braise')return [
+  {title:'재료 담기',instruction:`${names}을 냄비에 담고 바닥이 잠길 만큼 물을 조금 붓습니다.`,timerSeconds:60},
+  {title:'뚜껑 덮고 익히기',instruction:'중약불에서 뭉근하게 익힙니다. 중간에 저어 바닥에 눌어붙지 않도록 합니다.',timerSeconds:300},
+  {title:'국물 졸이기',instruction:`${season}으로 간을 맞추고 국물이 자작해질 때까지 졸입니다. ${finish}`,timerSeconds:120}
+ ];
  if(kind==='soup')return [
   {title:'재료 손질',instruction:`${items.join(', ')}을 한입 크기로 썹니다. 단단한 재료는 조금 작게 썰어 익는 시간을 맞춥니다.`,timerSeconds:60},
   {title:'끓이기',instruction:`냄비에 재료와 물을 넣고 끓입니다. 끓기 시작하면 중약불로 줄여 재료가 속까지 익도록 합니다.`,timerSeconds:300},
@@ -84,18 +94,26 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   pool.push({key,kind,title,summary,items:chosen});
  };
  if(rice.length)add('rice',`${[...vegetables.slice(0,2),...proteins.slice(0,1)].join('·')||'냉장고 재료'} 채소 볶음밥`,'밥과 채소·단백질을 함께 활용하는 든든한 한 그릇', [...rice,...vegetables.slice(0,3),...proteins.slice(0,1)]);
- if(noodles.length)add('noodle',`${noodles[0]} 채소 한 그릇`,'면과 남은 채소, 단백질 재료를 함께 쓰는 메뉴', [...noodles.slice(0,1),...vegetables.slice(0,3),...proteins.slice(0,1)]);
- if((flour.length||proteins.some(x=>has([x],['계란','달걀'])))&&vegetables.length)add('pancake',`${vegetables.slice(0,2).join('·')} 곁들임 전`,'채소를 넉넉히 넣어 한 번에 부쳐 먹는 메뉴', [...vegetables.slice(0,4),...flour,...proteins.filter(x=>has([x],['계란','달걀'])).slice(0,1)]);
+ if(noodles.length&&tool!=='전자레인지용 머그컵')add('noodle',`${noodles[0]} 채소 한 그릇`,'면과 남은 채소, 단백질 재료를 함께 쓰는 메뉴', [...noodles.slice(0,1),...vegetables.slice(0,3),...proteins.slice(0,1)]);
+ if(tool==='프라이팬'&&(flour.length||proteins.some(x=>has([x],['계란','달걀'])))&&vegetables.length)add('pancake',`${vegetables.slice(0,2).join('·')} 곁들임 전`,'채소를 넉넉히 넣어 한 번에 부쳐 먹는 메뉴', [...vegetables.slice(0,4),...flour,...proteins.filter(x=>has([x],['계란','달걀'])).slice(0,1)]);
  if(proteins.length&&vegetables.length)add('protein',`${proteins[0]}과 채소 듬뿍 한 접시`,'단백질 재료와 여러 채소를 함께 익혀 균형 있게 먹는 메뉴', [...proteins.slice(0,2),...vegetables.slice(0,3)]);
  if(starch.length)add('potato',`${starch[0]}와 냉장고 재료 한 팬 요리`,'감자·고구마와 남은 재료를 함께 익히는 든든한 메뉴', [...starch,...vegetables.slice(0,3),...proteins.slice(0,1)]);
- if(vegetables.length>=2)add('soup',`${vegetables.slice(0,2).join('·')} 채소국`,'여러 채소를 함께 넣어 따뜻하게 끓이는 메뉴', [...vegetables.slice(0,4),...proteins.slice(0,1)]);
+ if(tool==='냄비'&&vegetables.length>=2)add('soup',`${vegetables.slice(0,2).join('·')} 채소국`,'여러 채소를 함께 넣어 따뜻하게 끓이는 메뉴', [...vegetables.slice(0,4),...proteins.slice(0,1)]);
  if(proteins.some(x=>has([x],['계란','달걀']))&&vegetables.length)add('egg',`채소 듬뿍 달걀 요리`,'달걀과 남은 채소를 함께 익혀 간단히 만드는 메뉴', [...proteins.filter(x=>has([x],['계란','달걀'])).slice(0,1),...vegetables.slice(0,4)]);
  if(tool==='전자레인지용 머그컵'&&nonStaples.length)add('steam',`냉장고 재료 간편찜`,'재료를 한 용기에 담아 나누어 익히는 간편 메뉴',nonStaples.slice(0,4));
  if(!pool.length)add('mix',`${ranked.slice(0,3).join('·')} 한 끼 요리`,'보유한 재료를 한 용기에서 익혀 만드는 기본 메뉴',ranked.slice(0,5));
- const fallback=[
-  ['steam','재료 듬뿍 간편찜','재료의 수분을 살려 부드럽게 익히는 메뉴',nonStaples.slice(0,5)],
-  ['soup','냉장고 재료 한 냄비 요리','남은 재료를 함께 끓여 먹는 따뜻한 메뉴',nonStaples.slice(0,5)],
-  ['mix','재료 듬뿍 한 접시','익는 순서에 맞춰 여러 재료를 함께 조리하는 메뉴',nonStaples.slice(0,5)]
+ const fallback=tool==='프라이팬'?[
+  ['mix','냉장고 재료 한 팬 볶음','여러 재료를 익는 순서에 맞춰 볶는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['roast','재료 듬뿍 노릇 구이','재료를 넓게 펼쳐 식감을 살리는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['protein','재료 함께 익힌 한 접시','보유한 재료를 한 번에 익혀 먹는 메뉴',nonStaples.length?nonStaples:ranked]
+ ]:tool==='냄비'?[
+  ['soup','냉장고 재료 한 냄비 국','여러 재료를 함께 끓이는 따뜻한 메뉴',nonStaples.length?nonStaples:ranked],
+  ['braise','재료 듬뿍 자작 조림','적은 물로 재료의 맛을 살려 익히는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['mix','한 냄비 재료 요리','재료를 넣는 순서를 조절해 익히는 메뉴',nonStaples.length?nonStaples:ranked]
+ ]:[
+  ['steam','냉장고 재료 간편찜','재료를 한 용기에 담아 나누어 익히는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['egg','전자레인지 재료 익힘 요리','용기에 재료를 담아 중간 확인하며 익히는 메뉴',nonStaples.length?nonStaples:ranked],
+  ['mix','머그컵 한 끼 요리','재료를 한 용기에서 간편하게 익히는 메뉴',nonStaples.length?nonStaples:ranked]
  ];
  for(const item of fallback){if(pool.length>=3)break;add(...item);}
  const selected=pool.slice(0,3);
