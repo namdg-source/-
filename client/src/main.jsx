@@ -18,10 +18,10 @@ function App(){
     const binary=atob(result.data.audioBase64);const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     objectUrl=URL.createObjectURL(new Blob([bytes],{type:result.data.mimeType||'audio/wav'}));
-    const audio=new Audio(objectUrl);audio.playbackRate=speechRate;audioRef.current=audio;
-    audio.onended=()=>{setSpeechPaused(false);};
+    const audio=new Audio(objectUrl);audio.playbackRate=speechRate;audio.preservesPitch=true;audioRef.current=audio;
+    audio.onended=()=>{setSpeechPaused(true);};
     audio.onerror=()=>{setSpeechPaused(false);if(!cancelled)notify('음성 재생 중 문제가 발생했습니다. 다시 듣기를 눌러 주세요.');};
-    return audio.play();
+    return audio.play().catch(error=>{if(error.name==='NotAllowedError'){setSpeechPaused(true);notify('음성이 준비됐어요. 이어 듣기를 눌러 재생하세요.');return;}throw error;});
    })
    .catch(error=>{if(!cancelled)notify(error.message||'AI 음성 생성에 실패했습니다. 다시 시도해 주세요.');})
    .finally(()=>{if(!cancelled)setTtsLoading(false);});
