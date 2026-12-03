@@ -26,7 +26,23 @@ function App(){
  </main><footer>한끼어때 <span>내가 확인한 재료로 만드는 한 끼</span></footer>{notice&&<div className="toast">{notice}</div>}<div className="mobile-cta">{step===0?<button className="btn" onClick={()=>setStep(1)}>재료 직접 입력 <ArrowRight size={17}/></button>:step===1?<button className="btn" disabled={!ingredients.length} onClick={()=>setStep(2)}>확정 재료로 계속 <ArrowRight size={17}/></button>:step===2?<button className="btn" onClick={recommend}>가능한 메뉴 찾기 <ArrowRight size={17}/></button>:null}</div></div>
 }
 function QuantityControl({value,onChange}){const amount=Number(value)||0;return <div className="qty-control"><button type="button" aria-label="0.5개 줄이기" onClick={()=>onChange(Math.max(0.5,Math.round((amount-0.5)*2)/2))}>−</button><b>{(amount%1===0?String(amount):amount.toFixed(1))}</b><button type="button" aria-label="0.5개 늘리기" onClick={()=>onChange(Math.round((amount+0.5)*2)/2)}>＋</button></div>;}
-function Candidate({c,onConfirm,onDelete,onUpdate}){const query=encodeURIComponent(c.name==='내용물 확인 필요'?'식재료 냉동식품 식품 사진':c.name);return <div className='candidate'><div><b>{c.name}</b><small>AI 확신도 {Math.round((c.confidence||0)*100)}% · {c.sourceRegion?'사진 영역: x'+c.sourceRegion.x+', y'+c.sourceRegion.y:'사진 영역 확인 불가'}</small>{(c.obscured||c.reviewRequired)?<em className='warning'>추가 확인 필요 · 자동 확정하지 않음</em>:null}<a className='candidate-image-search' href={'https://www.google.com/search?tbm=isch&q='+query} target='_blank' rel='noreferrer'>비슷한 식재료 사진 비교 ↗</a></div><div className='candidate-actions'><button onClick={()=>onConfirm(c)}><Check size={15}/> 확인 후 확정</button><button onClick={()=>{const n=prompt('재료 이름을 수정하세요.',c.name);if(n)onUpdate({name:n,obscured:false})}}>수정</button><button onClick={onDelete}><Trash2 size={15}/> 삭제</button></div></div>}
+function Candidate({c,onConfirm,onDelete,onUpdate}){
+ return <div className='candidate'>
+  <div>
+   <b>{c.name}</b>
+   <small>AI 확신도 {Math.round((c.confidence||0)*100)}% · {c.sourceRegion?'사진 영역: x'+c.sourceRegion.x+', y'+c.sourceRegion.y:'사진 영역 확인 불가'}</small>
+   {(c.obscured||c.reviewRequired)?<em className='warning'>추가 확인 필요 · 자동 확정하지 않음</em>:null}
+   {c.imageComparison&&<div className='image-comparison-result'><b>AI 이미지 대조 결과</b><span>{c.imageComparison.verdict==='similar'?'외형이 비슷한 참고 사진을 찾았어요.':c.imageComparison.verdict==='not_similar'?'검색 사진과 원본 영역이 일치하지 않아요.':'비교 결과가 불확실해요.'} (일치 확신도 {Math.round(c.imageComparison.confidence*100)}%)</span>{c.imageComparison.visualFindings&&<small>{c.imageComparison.visualFindings}</small>}</div>}
+   {c.imageMatches?.length>0&&<div className='reference-image-list'><b>자동 검색한 유사 식재료 사진</b><div className='reference-image-grid'>{c.imageMatches.map((image,index)=><a className='reference-image' key={image.sourceUrl||index} href={image.sourceUrl} target='_blank' rel='noreferrer'><img src={image.thumbnail} alt={image.title} loading='lazy'/><span>{image.isBest?'AI가 가장 유사하다고 판단한 사진 · ':''}{image.title}</span><small>{image.license} · {image.attribution}</small></a>)}</div></div>}
+   {c.reviewRequired&&!c.imageMatches?.length&&c.name!=='내용물 확인 필요'&&<small className='image-search-note'>유사 사진을 찾지 못했거나 이미지 대조를 완료하지 못했어요. 직접 확인해 주세요.</small>}
+  </div>
+  <div className='candidate-actions'>
+   <button onClick={()=>onConfirm(c)}><Check size={15}/> 확인 후 확정</button>
+   <button onClick={()=>{const n=prompt('재료 이름을 수정하세요.',c.name);if(n)onUpdate({name:n,obscured:false})}}>수정</button>
+   <button onClick={onDelete}><Trash2 size={15}/> 삭제</button>
+  </div>
+ </div>
+}
 function ManualAdd({onAdd}){const[n,setN]=useState('');return <div className='manual-row'><input value={n} onChange={e=>setN(e.target.value)} placeholder='예: 김치, 계란, 밥'/><button className='add-btn' onClick={()=>{onAdd(n);setN('')}} disabled={!n.trim()}><Plus/></button></div>}
 
 createRoot(document.getElementById('root')).render(<App/>);
