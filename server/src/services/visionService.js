@@ -37,8 +37,19 @@ async function requestGemini({key,model,base64,mimetype,prompt,images=[]}){
 }
 
 const COMMONS_API='https://commons.wikimedia.org/w/api.php';
+const SEARCH_TERM_MAP={
+ '파프리카':'bell pepper','피망':'green bell pepper','상추':'lettuce','양상추':'lettuce',
+ '대파':'green onion','쪽파':'scallion','양파':'onion','마늘':'garlic','당근':'carrot',
+ '감자':'potato','고구마':'sweet potato','계란':'egg','달걀':'egg','두부':'tofu',
+ '소시지':'sausage','햄':'ham','베이컨':'bacon','김치':'kimchi','밥':'cooked rice',
+ '쌀':'rice grain','닭고기':'chicken meat','돼지고기':'pork meat','소고기':'beef',
+ '버섯':'mushroom','애호박':'korean zucchini','오이':'cucumber','토마토':'tomato',
+ '브로콜리':'broccoli','냉동만두':'frozen dumplings','만두':'dumplings','새우':'shrimp',
+ '고추':'chili pepper','깻잎':'perilla leaves','콩나물':'soybean sprouts'
+};
 const COMMONS_HEADERS={'User-Agent':'HankkiEottae/1.0 (ingredient image matching; contact: app support)','Accept':'application/json'};
 async function searchReferenceImages(query){
+ query=SEARCH_TERM_MAP[query]||query;
  const params=new URLSearchParams({
   action:'query',generator:'search',gsrsearch:query,gsrnamespace:'6',gsrlimit:'4',
   prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',origin:'*'
