@@ -32,3 +32,5 @@
 .reference-image small{padding:0 7px 7px;font-size:10px;line-height:1.35;color:#747b70}
 .image-search-note{display:block;margin-top:9px;color:#8a6841;font-size:12px}
 @media(max-width:600px){.reference-image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reference-image img{height:105px}}
+
+.speech-rate{display:flex;align-items:center;gap:6px;color:#62594d;font-size:11px;font-weight:700}.speech-rate select{border:1px solid #e8dfd3;border-radius:8px;background:#fff;padding:8px 9px;color:#62594d;font:600 11px 'Noto Sans KR',sans-serif}.voice-tools button:disabled{opacity:.55;cursor:wait}
