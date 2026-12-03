@@ -1,4 +1,4 @@
 const MAP = new Map([
  ['달걀','계란'],['날계란','계란'],['즉석밥','밥'],['햇반','밥'],['공깃밥','밥'],['찬밥','밥'],['배추김치','김치'],['신김치','김치'],['묵은지','김치'],['식용유','식용유'],['대파','대파'],['파','대파'],['쪽파','대파'],['부침가루','부침가루'],['밀가루','밀가루'],['라면 사리','라면사리'],['라면사리','라면사리'],['봉지라면','봉지라면'],['스프 포함 봉지라면','봉지라면'],['분말스프','분말스프'],['라면스프','분말스프']
 ]);
-export function normalizeIngredient(value=''){const s=String(value).trim().toLowerCase();return MAP.get(s)||s;}
+export function normalizeIngredient(value=''){const s=String(value).trim().toLowerCase().replace(/^(노란|노랑|빨간|빨강|초록|초록색|주황|주황색)\\s+/,'');return MAP.get(s)||s;}
