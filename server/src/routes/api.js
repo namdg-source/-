@@ -12,6 +12,43 @@ router.post('/vision/scan',upload.single('image'),async(req,res)=>{
  try{const data=await analyzeFridgeImage(req.file.buffer,req.file.mimetype);res.json({success:true,data});}
  catch(error){console.error('[vision/scan] 분석 실패:',error?.message||error);res.status(503).json({success:false,message:'사진 분석에 실패했습니다. 사진 업로드 대신 직접 입력을 계속 이용할 수 있습니다.',data:{candidates:[]}});}
 });
+
+router.post('/tts',async(req,res)=>{
+ const key=process.env.GEMINI_API_KEY;
+ const text=String(req.body?.text||'').trim();
+ if(!key)return res.status(503).json({success:false,message:'Gemini API 키가 서버에 설정되지 않았습니다.'});
+ if(!text||text.length>1400)return res.status(400).json({success:false,message:'음성으로 읽을 내용은 1~1,400자여야 합니다.'});
+ const prompt=`Read only the transcript below aloud in natural, native Korean. Do not read the profile labels or instructions.
+# Audio Profile
+Language: Korean (South Korean, ko-KR).
+Speaker: A warm, friendly, natural Korean cooking instructor speaking directly to one person.
+Delivery: Conversational and human, like calmly guiding a friend while cooking. Use natural Korean sentence melody, varied intonation, gentle emphasis on important actions and ingredients, and realistic short pauses between clauses. Avoid a robotic, monotonous, overly formal, announcer-like or exaggerated acting style. Pronounce ingredient names and cooking terms clearly. Keep a comfortable, slightly lively pace.
+# Transcript
+${text}`;
+ try{
+  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','x-goog-api-key':key},
+   signal:AbortSignal.timeout(90000),
+   body:JSON.stringify({
+    contents:[{parts:[{text:prompt}]}],
+    generationConfig:{
+     responseModalities:['AUDIO'],
+     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Sulafat'}}}
+    }
+   })
+  });
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.error?.message||`Gemini TTS HTTP ${response.status}`);
+  const audioPart=payload.candidates?.[0]?.content?.parts?.find(part=>part.inlineData?.data);
+  if(!audioPart)throw new Error('Gemini TTS가 음성 데이터를 반환하지 않았습니다.');
+  res.json({success:true,data:{audioBase64:audioPart.inlineData.data,mimeType:audioPart.inlineData.mimeType||'audio/wav'}});
+ }catch(error){
+  console.error('[tts] 음성 생성 실패:',error?.message||error);
+  res.status(503).json({success:false,message:'자연스러운 AI 음성을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'});
+ }
+});
+
 router.post('/recipes/recommend',(req,res)=>{
  const {ingredients=[],seasonings=[],tool='프라이팬',prefer=[]}=req.body||{};
  if(!Array.isArray(ingredients)||!Array.isArray(seasonings))return res.status(400).json({success:false,message:'재료 형식이 올바르지 않습니다.'});
