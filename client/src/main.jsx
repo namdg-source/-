@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';import{createRoot}from'react-dom/client';import{Camera,Upload,PenLine,Check,Trash2,ArrowRight,ChefHat,Clock,Flame,Plus,Minus,RefreshCw,AlertCircle,ChevronLeft}from'lucide-react';import'./style.css';
-const canonicalName=value=>String(value||'').trim().replace(/^(노란|노랑|빨간|빨강|초록|초록색|주황|주황색)\\s+/,'').replace(/\\s+/g,' ').toLowerCase();
+const canonicalName=value=>String(value||'').trim().replace(/^(노란|노랑|빨간|빨강|초록|초록색|주황|주황색)\s+/,'').replace(/\s+/g,' ').toLowerCase();
 const API_BASE=(import.meta.env.VITE_API_BASE_URL||'https://hankki-eottae-dw9r.onrender.com').replace(/\/$/,'');
 const api=async(url,options={})=>{const r=await fetch(`${API_BASE}${url}`,options);const j=await r.json();if(!r.ok)throw new Error(j.message||'요청을 처리하지 못했습니다.');return j;};
 function App(){
