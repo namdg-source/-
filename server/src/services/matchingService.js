@@ -152,12 +152,14 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
   const potato = first(ranked, ['감자','고구마']);
   const protein = first(ranked, ['참치','닭','돼지','소고기','새우','오징어','생선']);
   const items = [];
+  const categoryByKind = { friedRice:'rice', sausageVeg:'stir-fry', eggVeg:'egg-dish', tofuKimchi:'tofu-kimchi', noodle:'noodle', noodleSoup:'noodle-soup', potato:'potato-dish', simpleVeg:'stir-fry', soup:'soup', panSteam:'steam', panBraised:'braise', potStew:'stew', microwave:'steam' };
   const add = (kind, title, summary, used) => {
     const chosen = cleanItems(used);
     if (chosen.length < 2) return;
     const key = chosen.map(normalizeIngredient).sort().join('|');
+    const category = categoryByKind[kind] || kind;
     if (items.some(x => x.key === key || x.title === title)) return;
-    items.push({ key, kind, title, summary, used: chosen });
+    items.push({ key, kind, category, title, summary, used: chosen });
   };
 
   if (tool === '프라이팬') {
@@ -192,9 +194,17 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
   const preferenceScore = recipe => preferredInPantry.filter(p =>
     recipe.used.some(x => normalizeIngredient(x) === normalizeIngredient(p))
   ).length;
-  const recipes = items.filter(matchesPreference)
-    .sort((a, b) => preferenceScore(b) - preferenceScore(a))
-    .slice(0, 3);
+  const rankedCandidates = items.filter(matchesPreference)
+    .sort((a, b) => preferenceScore(b) - preferenceScore(a));
+  // 추천 3개는 같은 조리 방식의 재료명만 바꾼 메뉴가 되지 않도록 서로 다른 메뉴 유형을 우선합니다.
+  const recipes = [];
+  const usedCategories = new Set();
+  for (const candidate of rankedCandidates) {
+    if (usedCategories.has(candidate.category)) continue;
+    recipes.push(candidate);
+    usedCategories.add(candidate.category);
+    if (recipes.length === 3) break;
+  }
 
   // 기존 조합으로 3개가 채워지지 않으면, 먼저 먹을 재료를 반드시 포함한 현실적인 기본 조리법으로 보충합니다.
   const mainIngredient = preferredInPantry[0] || ranked[0];
@@ -223,9 +233,11 @@ export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라
     const title = fallbackUsed.length > 1
       ? `${fallbackUsed[0]} ${fallbackUsed[1]} ${plan.suffix}`
       : `${fallbackUsed[0]} ${plan.suffix}`;
-    if (recipes.some(x => x.title === title)) continue;
+    const fallbackCategory = ({ simpleVeg:'stir-fry', panSteam:'steam', panBraised:'braise', soup:'soup', potStew:'stew', microwave:'steam' })[plan.kind] || plan.kind;
+    if (recipes.some(x => x.title === title || x.category === fallbackCategory)) continue;
     recipes.push({
       kind: plan.kind,
+      category: fallbackCategory,
       key: fallbackUsed.map(normalizeIngredient).sort().join('|') + '|' + plan.kind,
       title,
       summary: plan.summary,
