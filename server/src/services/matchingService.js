@@ -221,6 +221,12 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   // 한 메뉴군의 이름만 바꾼 추천을 방지: 요리 계열·조리법·주요 재료 구성을 동시에 비교합니다.
   const selected=[];
   const usedFamilies=new Set(),usedMethods=new Set(),usedCuisines=new Set(),usedMainIngredients=new Set();
+  const ingredientSimilarity=(a,b)=>{
+    const left=new Set(a.used.map(norm)),right=new Set(b.used.map(norm));
+    const intersection=[...left].filter(x=>right.has(x)).length;
+    const union=new Set([...left,...right]).size;
+    return union?intersection/union:0;
+  };
   const diversityCost=(candidate)=>{
     let cost=0;
     if(usedFamilies.has(candidate.family))cost+=1000;
@@ -228,6 +234,8 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
     if(usedCuisines.has(candidate.cuisine))cost+=10;
     const main=candidate.used[0];
     if(usedMainIngredients.has(norm(main)))cost+=18;
+    // 재료 구성이 거의 같은 두 메뉴(예: 오므라이스와 계란볶음밥)는 동시에 뽑지 않습니다.
+    if(selected.some(existing=>ingredientSimilarity(candidate,existing)>=0.65))cost+=80;
     return cost;
   };
   while(selected.length<3&&ranked.length) {
