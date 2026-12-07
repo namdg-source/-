@@ -169,6 +169,8 @@ function buildCandidates(items, seasonings, tool) {
     add({family:'tomato-pasta',cuisine:'이탈리아식',method:'토마토 파스타',kind:'pasta',title:'토마토 파스타',summary:'토마토를 익혀 간단한 소스를 만들어 면과 버무리는 파스타',when:()=>!!(pasta&&tomato&&(hasGarlic||hasOil)),used:()=>[pasta,tomato,...g('mushroom').slice(0,1)],baseScore:8});
     add({family:'soy-noodle',cuisine:'동아시아식',method:'볶음면',kind:'noodleStir',title:'간장 채소볶음면',summary:'면과 채소를 간장으로 빠르게 볶아내는 한 팬 면 요리',when:()=>!!(noodles&&!same(noodles,'라면')&&hasSoy&&veg.length),used:()=>[noodles,...veg.slice(0,3)],baseScore:5});
     add({family:'chicken-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'닭고기 채소볶음',summary:'닭고기와 채소를 한 팬에서 충분히 익혀 만드는 볶음',when:()=>!!(chicken&&veg.length),used:()=>[chicken,...veg.slice(0,3)],baseScore:6});
+    add({family:'beef-pepper',cuisine:'중식',method:'굴소스 볶음',kind:'sausageStir',title:'소고기 피망볶음',summary:'소고기와 피망을 굴소스로 빠르게 볶는 중식풍 요리',when:()=>!!(beef&&g('pepper').length&&hasSeason(seasonings,['굴소스'])),used:()=>[beef,...g('pepper').slice(0,1),...g('onion').slice(0,1)],baseScore:8});
+    add({family:'garlic-shrimp',cuisine:'지중해식',method:'갈릭 오일 볶음',kind:'sausageStir',title:'마늘 새우볶음',summary:'새우와 마늘을 오일에 짧게 볶아내는 간단한 해산물 요리',when:()=>!!(g('seafood').some(x=>norm(x).includes('새우'))&&hasGarlic&&hasOil),used:()=>[g('seafood').find(x=>norm(x).includes('새우')),...g('greens').slice(0,1)],baseScore:8});
     add({family:'pork-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'돼지고기 양파볶음',summary:'돼지고기와 양파를 익혀 밥반찬으로 먹는 간단한 볶음',when:()=>!!(pork&&g('onion').length),used:()=>[pork,...g('onion').slice(0,1),...g('pepper').slice(0,1)],baseScore:6});
     add({family:'curry-rice',cuisine:'일본식',method:'카레',kind:'stew',title:'채소 카레',summary:'카레와 채소를 부드럽게 끓여 밥과 곁들이는 메뉴',when:()=>!!(hasCurry&&veg.length>=1),used:()=>[...veg.slice(0,3),potato,curryIngredient].filter(Boolean),minItems:1,baseScore:7});
   }
@@ -197,7 +199,7 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   const preferred=cleanItems(prefer).filter(p=>all.some(x=>same(x,p)));
   const candidates=buildCandidates(all,pantry,tool);
   // 선택한 우선 재료가 해당 요리에 자연스럽게 들어갈 수 있으면 보조 재료로도 반영합니다.
-  const flexibleVegetableFamilies=new Set(['kimchi-fried-rice','egg-fried-rice','omurice','sausage-stir','potato-hash','vegetable-pancake','soy-noodle','chicken-stir','pork-stir','garlic-pasta','tomato-pasta','french-omelette','quesadilla']);
+  const flexibleVegetableFamilies=new Set(['kimchi-fried-rice','egg-fried-rice','omurice','sausage-stir','potato-hash','vegetable-pancake','soy-noodle','chicken-stir','pork-stir','garlic-pasta','tomato-pasta','french-omelette','quesadilla','beef-pepper','garlic-shrimp']);
   for(const candidate of candidates){
     if(flexibleVegetableFamilies.has(candidate.family)){
       for(const p of preferred){
