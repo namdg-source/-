@@ -1,261 +1,232 @@
 import { normalizeIngredient } from '../data/synonyms.js';
 
-function cleanItems(items = []) {
+const cleanItems = (items = []) => {
   const seen = new Set();
-  return items
-    .map(x => typeof x === 'string' ? x : x?.name)
-    .filter(Boolean)
-    .map(x => String(x).trim())
+  return items.map(x => typeof x === 'string' ? x : x?.name).filter(Boolean)
+    .map(x => String(x).trim()).filter(Boolean)
     .filter(x => {
       const key = normalizeIngredient(x);
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-}
-
-const includesAny = (value, words) => {
-  const normalized = normalizeIngredient(value);
-  return words.some(word => normalized.includes(normalizeIngredient(word)));
 };
-const pick = (items, words, limit = 5) => items.filter(x => includesAny(x, words)).slice(0, limit);
-const first = (items, words) => items.find(x => includesAny(x, words));
-const hasSeasoning = (seasonings, words) => seasonings.some(x => includesAny(x, words));
+const norm = value => normalizeIngredient(String(value || '').trim());
+const has = (items, words) => items.some(item => words.some(word => norm(item).includes(norm(word))));
+const pick = (items, words, limit = 8) => items.filter(item => words.some(word => norm(item).includes(norm(word)))).slice(0, limit);
+const first = (items, words) => pick(items, words, 1)[0];
+const same = (a, b) => norm(a) === norm(b);
 
-function makeSteps(kind, items, seasonings) {
-  const veg = pick(items, ['파프리카','양파','당근','애호박','호박','버섯','브로콜리','양배추','시금치','토마토','가지','대파','부추','콩나물','숙주','배추','청경채']);
-  const egg = first(items, ['계란','달걀']);
-  const rice = first(items, ['밥']);
-  const sausage = first(items, ['소시지','햄']);
-  const tofu = first(items, ['두부']);
-  const kimchi = first(items, ['김치']);
-  const potato = first(items, ['감자','고구마']);
-  const noodles = first(items, ['라면','우동','국수','면']);
-  const protein = first(items, ['소시지','햄','참치','두부','닭','돼지','소고기','새우','오징어','생선']);
-  const oil = hasSeasoning(seasonings, ['식용유']);
-  const soy = hasSeasoning(seasonings, ['간장']);
-  const gochujang = hasSeasoning(seasonings, ['고추장']);
-  const doenjang = hasSeasoning(seasonings, ['된장']);
-  const salt = hasSeasoning(seasonings, ['소금']);
-  const pepper = hasSeasoning(seasonings, ['후추']);
-  const seasoning = [soy && '간장', gochujang && '고추장', doenjang && '된장', salt && '소금', pepper && '후추']
-    .filter(Boolean).join(', ') || '선택한 양념';
-  const cutVeg = veg.length ? veg.join(', ') : items.filter(x => x !== rice && x !== egg).join(', ');
+const GROUPS = {
+  rice: ['밥','즉석밥','햇반','공깃밥','찬밥'],
+  egg: ['계란','달걀'],
+  kimchi: ['김치','배추김치','묵은지'],
+  tofu: ['두부'],
+  sausage: ['소시지','비엔나','햄'],
+  tuna: ['참치'],
+  chicken: ['닭','닭고기','닭가슴살'],
+  pork: ['돼지고기','삼겹살','목살','앞다리살','돼지'],
+  beef: ['소고기','불고기용 소고기','차돌박이','우삼겹'],
+  seafood: ['새우','오징어','문어','조개','홍합','생선','연어','고등어'],
+  potato: ['감자','고구마'],
+  noodles: ['라면','우동','국수','소면','당면','쌀국수','파스타','스파게티','면'],
+  pasta: ['파스타','스파게티'],
+  flour: ['부침가루','밀가루','튀김가루'],
+  tomato: ['토마토','방울토마토'],
+  onion: ['양파'],
+  cabbage: ['양배추','배추'],
+  pepper: ['파프리카','피망'],
+  mushroom: ['버섯','표고','새송이','팽이'],
+  greens: ['시금치','상추','깻잎','청경채','부추','대파','쪽파'],
+  carrot: ['당근'],
+  zucchini: ['애호박','호박'],
+  sprouts: ['콩나물','숙주'],
+  cheese: ['치즈','모짜렐라'],
+  milk: ['우유','생크림'],
+  bread: ['식빵','빵'],
+  tortilla: ['또띠아','토르티야'],
+  curry: ['카레','카레가루','카레블록'],
+  riceCake: ['떡볶이떡','떡국떡']
+};
+const group = (items, key) => pick(items, GROUPS[key] || [key], 5);
+const firstGroup = (items, key) => group(items, key)[0];
+const hasSeason = (seasonings, words) => has(seasonings, words);
 
+function chooseUsed(items, keys, optionalKeys = []) {
+  return cleanItems([...keys.flatMap(key => group(items, key).slice(0, key === 'vegetables' ? 3 : 2)), ...optionalKeys.flatMap(key => group(items, key).slice(0, 2))]);
+}
+const vegWords = [...GROUPS.onion, ...GROUPS.cabbage, ...GROUPS.pepper, ...GROUPS.mushroom, ...GROUPS.greens, ...GROUPS.carrot, ...GROUPS.zucchini, ...GROUPS.sprouts, '브로콜리','가지','오이'];
+const vegetables = items => pick(items, vegWords, 8);
+const preferenceScore = (used, preferred) => preferred.filter(p => used.some(x => same(x, p))).length;
+
+function makeSteps(kind, used, seasonings) {
+  const veg = vegetables(used);
+  const egg = firstGroup(used,'egg');
+  const rice = firstGroup(used,'rice');
+  const noodles = firstGroup(used,'noodles') || firstGroup(used,'pasta');
+  const protein = firstGroup(used,'sausage') || firstGroup(used,'chicken') || firstGroup(used,'pork') || firstGroup(used,'beef') || firstGroup(used,'seafood') || firstGroup(used,'tofu') || firstGroup(used,'tuna');
+  const oil = hasSeason(seasonings,['식용유','올리브유']);
+  const soy = hasSeason(seasonings,['간장']);
+  const gochu = hasSeason(seasonings,['고추장','고춧가루']);
+  const doenjang = hasSeason(seasonings,['된장']);
+  const garlic = hasSeason(seasonings,['마늘','다진마늘']);
+  const sesame = hasSeason(seasonings,['참기름','참깨']);
+  const ketchup = hasSeason(seasonings,['케첩']);
+  const mayo = hasSeason(seasonings,['마요네즈']);
+  const sugar = hasSeason(seasonings,['설탕']);
+  const saltPepper = hasSeason(seasonings,['소금','후추']) ? '소금과 후추' : '보유한 양념';
+  const seasonText = seasonings.length ? seasonings.join(', ') : '소금 등 기본 간';
   const prep = {
-    title: '재료 손질',
-    instruction: `${items.join(', ')}을 먼저 꺼내 씻을 재료는 흐르는 물에 씻고 물기를 털어 주세요. ${cutVeg ? `${cutVeg}은 한입 크기(약 1~2cm)로 썰어 주세요. 크기를 비슷하게 맞추면 익는 시간이 고릅니다.` : '재료를 먹기 편한 크기로 잘라 주세요.'} ${sausage ? '소시지는 0.5cm 두께로 어슷썰기 하면 빨리 익습니다.' : ''} ${egg ? '달걀은 작은 그릇에 깨서 노른자와 흰자가 섞일 정도로만 풀어 둡니다.' : ''}`,
-    timerSeconds: 120
+    title:'재료 손질',
+    instruction:`${used.join(', ')}을 꺼내 씻을 재료는 흐르는 물에 씻고 물기를 제거합니다. 채소는 익는 시간이 비슷하도록 한입 크기로 썰어 주세요. 단단한 재료는 조금 얇게, 잎채소는 큼직하게 썹니다.`,
+    timerSeconds:120
   };
-
-  if (kind === 'friedRice') return [
-    prep,
-    { title: '속재료 먼저 볶기', instruction: `프라이팬을 중불로 30초 정도 예열합니다. ${oil ? '식용유를 1큰술 정도 두르고' : '기름을 선택하지 않았으므로 물 1~2큰술을 넣고'} ${[sausage, protein && protein !== sausage ? protein : null, ...veg].filter(Boolean).join(', ') || '손질한 재료'}를 넣어 2~3분 볶아 주세요. 단단한 채소부터 넣고, 소시지나 햄은 가장자리가 살짝 노릇해질 때까지 볶습니다.`, timerSeconds: 180 },
-    { title: '달걀 익히기', instruction: egg ? '재료를 팬 한쪽으로 밀고 빈 곳에 풀어 둔 달걀을 부어 주세요. 10초 정도 그대로 두었다가 젓가락이나 주걱으로 크게 저어 몽글몽글해질 때까지 익힌 뒤 재료와 섞습니다.' : '속재료가 거의 익으면 다음 단계로 넘어갑니다. 채소에서 물이 많이 나오면 수분이 조금 날아갈 때까지 30초 더 볶아 주세요.', timerSeconds: 90 },
-    { title: '밥 넣고 간 맞추기', instruction: `밥을 넣고 주걱으로 덩어리를 눌러 풀면서 2~3분 볶습니다. ${soy ? '간장을 팬 가장자리에 둘러 향을 낸 다음 밥과 섞어 주세요.' : gochujang ? '고추장은 물 1큰술에 풀어 조금씩 넣고 골고루 섞어 주세요.' : seasoning + '을 조금씩 넣어 간을 맞춰 주세요.'} 밥알 전체에서 김이 나고 속까지 뜨거워지면 완성입니다.`, timerSeconds: 180 }
-  ];
-
-  if (kind === 'sausageVeg') return [
-    prep,
-    { title: '소시지 먼저 굽기', instruction: `팬을 중불로 30초 예열한 뒤 ${oil ? '식용유 1작은술을 두르고' : '물 1큰술을 넣고'} 소시지를 겹치지 않게 펼칩니다. 한쪽 면을 1분 정도 굽고 뒤집어 반대쪽도 노릇하게 익혀 주세요.`, timerSeconds: 150 },
-    { title: '채소 넣고 볶기', instruction: `손질한 ${veg.join(', ') || '채소'}를 넣고 2~3분 볶습니다. 양파는 투명해지고 파프리카는 색이 선명해지면서 살짝 부드러워지면 적당합니다. 너무 물러지지 않도록 계속 볶지 말고 중간중간 저어 주세요.`, timerSeconds: 180 },
-    { title: '간 맞추고 마무리', instruction: `${soy ? '간장 1작은술을 팬 가장자리에 둘러 섞어 주세요.' : gochujang ? '고추장을 1작은술부터 넣고 골고루 섞어 주세요.' : seasoning + '을 조금씩 넣어 간을 맞춰 주세요.'} 소시지는 가운데까지 뜨겁고 채소는 원하는 식감으로 익었는지 확인합니다. 간이 세면 물 1큰술을 넣어 한 번 더 섞으면 됩니다.`, timerSeconds: 60 }
-  ];
-
-  if (kind === 'tofuKimchi') return [
-    prep,
-    { title: '김치 볶기', instruction: `팬을 중불로 예열하고 ${oil ? '식용유 1작은술을 두른 뒤' : '물 1큰술을 넣은 뒤'} 김치를 넣어 2~3분 볶습니다. 김치가 팬에 눌어붙으면 물을 한 큰술씩 추가해 주세요.`, timerSeconds: 180 },
-    { title: '두부 넣고 데우기', instruction: '두부는 물기를 가볍게 빼고 1.5~2cm 크기로 썰어 팬에 넣습니다. 부서지지 않도록 주걱으로 크게 뒤집으며 2분 정도 데워 주세요.', timerSeconds: 120 },
-    { title: '간 맞추기', instruction: `${soy ? '간장 반 작은술' : gochujang ? '고추장 반 작은술' : seasoning}을 넣고 섞습니다. 김치 국물이 충분하면 양념을 더 넣지 말고 먼저 맛을 보세요. 두부 중심까지 따뜻해지면 완성입니다.`, timerSeconds: 60 }
-  ];
-
-  if (kind === 'eggVeg') return [
-    prep,
-    { title: '채소 익히기', instruction: `팬을 중약불로 예열하고 ${oil ? '식용유 1작은술을 두른 뒤' : '물 1큰술을 넣은 뒤'} ${veg.join(', ') || '손질한 채소'}를 넣습니다. 당근처럼 단단한 재료는 먼저 1분 볶고 나머지를 넣어 1~2분 더 익혀 주세요.`, timerSeconds: 180 },
-    { title: '달걀 넣고 천천히 익히기', instruction: '불을 약불로 줄이고 풀어 둔 달걀을 팬 전체에 붓습니다. 가장자리가 익기 시작하면 주걱으로 바깥에서 안쪽으로 천천히 밀어 몽글몽글하게 만듭니다. 덜 익은 달걀이 흐르지 않을 때까지 익혀 주세요.', timerSeconds: 150 },
-    { title: '간 맞추기', instruction: `${soy ? '간장 몇 방울' : salt ? '소금 한 꼬집' : seasoning}으로 간을 맞춥니다. 불을 끄고 잔열로 20~30초 더 익히면 부드럽게 마무리됩니다.`, timerSeconds: 30 }
-  ];
-
-  if (kind === 'noodleSoup') return [
-    prep,
-    { title: '국물과 건더기 끓이기', instruction: '냄비에 물 450~500ml를 붓고 중불로 끓입니다. ' + (veg.join(', ') || protein || tofu || '손질한 재료') + ' 중 단단한 재료를 먼저 넣고 2~3분 끓입니다. 고기나 해산물이 있다면 이 단계에서 속까지 익혀 주세요.', timerSeconds: 180 },
-    { title: '면 넣고 익히기', instruction: (noodles || '면') + '을 넣고 포장지에 적힌 시간만큼 끓입니다. 라면이면 면이 풀리도록 젓가락으로 한두 번 저어 주세요. 달걀이나 두부가 있다면 마지막 1~2분에 넣습니다.', timerSeconds: 240 },
-    { title: '국물 간 맞추기', instruction: (seasonings.length ? seasoning : '선택한 양념') + '으로 간을 맞춥니다. 라면 스프를 사용하는 경우 한 번에 다 넣지 말고 절반부터 넣어 맛을 보세요. 면이 알맞게 익고 건더기까지 뜨거워지면 불을 끕니다.', timerSeconds: 60 }
-  ];
-  if (kind === 'noodle') return [
-    prep,
-    { title: '면 삶기', instruction: `냄비에 물을 끓이고 ${noodles || '면'}을 넣습니다. 제품 포장지의 조리 시간보다 1분 짧게 익힌 뒤 면수는 반 컵 정도 남기고 물을 따라냅니다. 라면이라면 스프는 전부 넣기 전에 간을 보세요.`, timerSeconds: 240 },
-    { title: '건더기 익히기', instruction: `팬을 중불로 예열해 ${oil ? '식용유 1작은술을 두르고' : '물 1큰술을 넣고'} ${[protein, ...veg].filter(Boolean).join(', ') || '손질한 재료'}를 2~3분 볶습니다. 고기나 해산물이 들어 있다면 속까지 완전히 익혀 주세요.`, timerSeconds: 180 },
-    { title: '면과 함께 마무리', instruction: `삶은 면을 팬에 넣고 면수 2~3큰술을 더해 1분간 섞습니다. ${seasoning} 또는 남겨 둔 라면 스프로 간을 맞추고, 면에 양념이 고루 묻으면 불을 끕니다.`, timerSeconds: 90 }
-  ];
-
-  if (kind === 'potato') return [
-    prep,
-    { title: '감자 먼저 익히기', instruction: `감자를 0.5cm 두께로 얇게 썰어 냄비나 팬에 넣고 물 3큰술을 붓습니다. 뚜껑을 덮어 중약불에서 5~7분 익혀 주세요. 젓가락이 가장 두꺼운 감자 조각에 들어가기 시작하면 다음 단계로 갑니다.`, timerSeconds: 360 },
-    { title: '다른 재료 넣기', instruction: `${veg.join(', ') || protein || '남은 재료'}를 넣고 뚜껑을 열어 2~3분 더 익힙니다. 팬이라면 타지 않게 중간에 뒤집고, 냄비라면 바닥을 한 번 저어 주세요.`, timerSeconds: 180 },
-    { title: '간 맞추기', instruction: `${seasoning}으로 간을 맞춥니다. 감자 가운데까지 젓가락이 부드럽게 들어가고 다른 재료도 충분히 익었는지 확인한 뒤 불을 끕니다.`, timerSeconds: 60 }
-  ];
-
-  if (kind === 'panSteam') return [
-    prep,
-    { title: '팬에 담고 수분 더하기', instruction: `손질한 ${items.join(', ')}을 팬에 넓게 펼칩니다. 물 2~3큰술을 가장자리에 붓고 뚜껑을 덮어 중약불로 가열합니다. 기름을 사용하지 않아도 재료 자체의 수분으로 익힐 수 있습니다.`, timerSeconds: 180 },
-    { title: '속까지 익히기', instruction: '중간에 한 번 뒤집거나 섞고 다시 뚜껑을 덮어 2~3분 익힙니다. 감자·당근처럼 단단한 재료는 젓가락이 들어갈 때까지 물을 조금씩 보충하며 더 익혀 주세요.', timerSeconds: 180 },
-    { title: '간 맞추기', instruction: `${seasoning}으로 간을 맞추고 수분이 너무 많으면 뚜껑을 열어 30초 정도 날립니다. 가장 두꺼운 재료를 잘라 중심까지 익었는지 확인합니다.`, timerSeconds: 60 }
-  ];
-
-  if (kind === 'panBraised' || kind === 'potStew') return [
-    prep,
-    { title: '재료와 물 넣기', instruction: `${kind === 'potStew' ? '냄비' : '깊이가 있는 팬'}에 ${items.join(', ')}을 넣고 물을 ${kind === 'potStew' ? '250~300ml' : '4~5큰술'} 붓습니다. 단단한 재료는 아래쪽에 놓고 뚜껑을 덮어 중약불로 끓입니다.`, timerSeconds: 240 },
-    { title: '재료 익히기', instruction: `${kind === 'potStew' ? '중불로 끓기 시작하면 중약불로 낮춰' : '중약불을 유지해'} 4~6분 익힙니다. 중간에 한 번 뒤집고 바닥에 물이 부족하면 1~2큰술씩 보충해 타지 않게 합니다.`, timerSeconds: 300 },
-    { title: '국물 졸이고 마무리', instruction: `${seasoning}으로 간을 맞춥니다. 뚜껑을 열고 원하는 만큼 국물을 졸인 뒤, 재료의 가장 두꺼운 부분까지 익었는지 확인합니다.`, timerSeconds: 120 }
-  ];
-
-  if (kind === 'simpleVeg') return [
-    prep,
-    { title: '단단한 재료부터 익히기', instruction: `팬을 중불로 30초 예열합니다. ${oil ? '식용유 1작은술을 두르거나' : '물 1~2큰술을 넣고'} 당근·감자처럼 단단한 재료가 있다면 먼저 넣어 2분 익힙니다.`, timerSeconds: 120 },
-    { title: '나머지 재료 볶기', instruction: `나머지 ${items.join(', ')}를 넣고 중불에서 2~3분 볶습니다. 채소가 숨이 죽되 형태는 남아 있도록 하고, 팬 바닥이 마르면 물을 한 큰술씩 추가합니다.`, timerSeconds: 180 },
-    { title: '간 맞추고 확인하기', instruction: `${soy ? '간장 1작은술부터' : seasoning + '을 조금씩'} 넣어 간을 맞춥니다. 가장 두꺼운 재료를 잘라 속까지 익었는지 확인하고, 너무 단단하면 물 1큰술을 넣고 뚜껑을 덮어 1~2분 더 익힙니다.`, timerSeconds: 90 }
-  ];
-
-  if (kind === 'soup') return [
-    prep,
-    { title: '국물 끓이기', instruction: '냄비에 물 400~500ml를 붓고 중불에서 끓입니다. 된장을 선택했다면 된장 1큰술을 물에 풀어 주세요. 된장이 없다면 선택한 양념만으로 간을 맞추되 물은 조금 적게 잡습니다.', timerSeconds: 240 },
-    { title: '단단한 재료부터 넣기', instruction: `${items.join(', ')} 중 감자·당근처럼 단단한 재료를 먼저 넣고 4~5분 끓입니다. 거품이 많이 생기면 숟가락으로 걷어 주세요.`, timerSeconds: 300 },
-    { title: '나머지 재료 넣고 마무리', instruction: '두부나 잎채소처럼 빨리 익는 재료를 넣고 2~3분 더 끓입니다. 재료가 속까지 익었는지 확인하고, 국물을 조금 맛본 뒤 선택한 양념으로 간을 조절합니다.', timerSeconds: 180 }
-  ];
-
-  return [
-    prep,
-    { title: '재료 익히기', instruction: `전자레인지 사용 가능 용기에 ${items.join(', ')}을 담습니다. 단단한 재료는 0.5cm 정도로 얇게 썰고 물 1큰술을 넣어 주세요. 뚜껑은 완전히 닫지 말고 김이 빠질 틈을 남깁니다.`, timerSeconds: 60 },
-    { title: '나누어 가열하기', instruction: '700W 기준 1분 가열한 뒤 조심해서 꺼내 저어 주세요. 다시 30~60초 가열합니다. 용기와 증기가 매우 뜨거우니 얼굴을 가까이 대지 말고 장갑이나 마른 행주를 사용하세요.', timerSeconds: 90 },
-    { title: '익힘 확인하고 간 맞추기', instruction: `${seasoning}으로 간을 맞춥니다. 가장 두꺼운 재료를 잘라 중심까지 뜨거운 김이 나고 충분히 익었는지 확인하세요. 덜 익었다면 30초씩 추가 가열합니다.`, timerSeconds: 60 }
-  ];
+  const step = (title,instruction,timerSeconds=120)=>({title,instruction,timerSeconds});
+  const fry = oil ? '식용유를 1큰술 두르고' : '팬을 예열한 뒤 물 1~2큰술을 넣고';
+  const addSeason = soy ? '간장을 팬 가장자리에 둘러 향을 낸 뒤' : gochu ? '고추장 또는 고춧가루를 소량 넣고' : saltPepper + '로';
+  switch(kind) {
+    case 'kimchiRice': return [prep,step('김치 볶기',`팬을 중불로 예열하고 ${fry} 잘게 썬 김치를 2~3분 볶습니다. 신김치라면 설탕을 조금 넣으면 신맛이 부드러워집니다.`,180),step('밥 넣기',`밥을 넣고 주걱으로 덩어리를 풀어가며 김치와 골고루 섞습니다. 팬 바닥에 눌어붙지 않게 중불에서 볶아 주세요.`,150),step('간 맞추기',`${sugar?'설탕은 이미 넣었다면 추가하지 말고 ':''}${addSeason}간을 조절합니다. 밥알까지 뜨겁게 데워지고 수분이 날아가면 불을 끕니다.`,60)];
+    case 'eggRice': return [prep,step('달걀 익히기','팬에 기름을 두르고 풀어 둔 달걀을 넣습니다. 가장자리가 익으면 크게 저어 부드러운 스크램블 상태로 만든 뒤 잠시 덜어 둡니다.',90),step('파와 채소 볶기',`같은 팬에 ${fry} 대파와 ${veg.filter(x=>!same(x,firstGroup(used,'greens'))).join(', ')||'준비한 채소'}를 넣고 1~2분 볶습니다.`,120),step('밥과 섞기',`밥과 달걀을 다시 넣고 밥알을 풀어가며 볶습니다. ${soy?'간장을 팬 가장자리에 둘러':'소금과 후추로'} 간을 맞추고 전체가 뜨거워지면 완성합니다.`,180)];
+    case 'omurice': return [prep,step('볶음밥 만들기',`팬에 기름을 두르고 잘게 썬 ${veg.join(', ')||'채소'}를 볶습니다. 밥을 넣고 ${ketchup?'케첩을 1~2큰술 넣어':'소금과 후추로 간해'} 고루 섞은 뒤 접시에 타원형으로 담습니다.`,240),step('달걀 부치기','달걀을 풀어 약불의 팬에 붓습니다. 젓가락으로 가장자리만 천천히 저어 반숙 스크램블처럼 만들고, 윗면이 살짝 촉촉할 때 불을 끕니다.',90),step('밥 덮기','달걀을 볶음밥 위에 조심스럽게 올립니다. 남은 케첩을 곁들이고 달걀이 충분히 익었는지 확인해 마무리합니다.',30)];
+    case 'tomatoEgg': return [prep,step('달걀 먼저 익히기','달걀을 풀어 소금 한 꼬집을 넣습니다. 팬에 기름을 두르고 중불에서 크게 저어 반 정도 익으면 접시에 잠시 덜어 둡니다.',90),step('토마토 볶기','같은 팬에 토마토를 넣고 1~2분 볶습니다. 토마토가 부드러워지며 즙이 나오면 불을 중약불로 낮춥니다.',120),step('함께 익히기','달걀을 다시 넣고 토마토와 가볍게 섞습니다. 소금과 후추로 간을 맞추고 달걀이 완전히 익으면 불을 끕니다. 밥과 곁들이기 좋습니다.',60)];
+    case 'tofuKimchi': return [prep,step('김치 볶기',`팬에 기름을 조금 두르고 김치를 중불에서 3분 볶습니다. 김치가 마르면 물 1큰술을 더해 타지 않게 합니다.`,180),step('두부 데우기','두부는 물기를 빼고 도톰하게 썰어 팬 한쪽에 넣습니다. 부서지지 않도록 뒤집으며 2분 데웁니다.',120),step('마무리','김치와 두부를 한쪽에 보기 좋게 담습니다. 김치 간을 먼저 보고 필요할 때만 간장이나 참기름을 소량 더합니다.',30)];
+    case 'tunaRice': return [prep,step('참치 준비','참치는 캔의 기름이나 물을 충분히 빼고 포크로 잘게 풀어 둡니다. 양파가 있다면 잘게 다져 주세요.',30),step('밥과 섞기',`따뜻한 밥에 참치와 ${mayo?'마요네즈를 조금씩':'간장과 참기름을 소량'} 넣고 섞습니다. 양념은 적게 시작해 맛을 보며 조절합니다.`,90),step('마무리','준비한 채소를 곁들여 한 그릇에 담습니다. 참치가 차갑다면 전자레인지 사용 가능 용기에 옮겨 짧게 데우거나 팬에서 충분히 데워 먹습니다.',60)];
+    case 'sausageStir': return [prep,step('단백질 재료 굽기',`팬을 중불로 예열하고 ${fry} 소시지나 고기를 먼저 넣어 겉면을 노릇하게 익힙니다. 생고기는 중심까지 완전히 익혀 주세요.`,180),step('채소 볶기',`단단한 채소부터 넣고 1분 볶은 뒤 나머지 ${veg.join(', ')||'채소'}를 넣습니다. 숨이 살짝 죽을 때까지 2~3분 더 볶습니다.`,180),step('양념 마무리',`${soy?'간장 1작은술':gochu?'고추장 또는 고춧가루를 소량':'소금과 후추'}로 간을 맞춥니다. 재료에 양념이 고루 묻고 속까지 익었는지 확인합니다.`,60)];
+    case 'potatoHash': return [prep,step('감자 익히기','감자를 0.5cm 두께로 얇게 썹니다. 팬에 기름을 두르고 중약불에서 3~4분 굽거나 물 2큰술을 넣고 뚜껑을 덮어 부드럽게 익힙니다.',240),step('다른 재료 추가','양파나 채소, 햄이 있으면 넣고 감자와 함께 볶습니다. 감자가 부서지지 않도록 뒤집개로 크게 뒤집어 주세요.',180),step('달걀과 간 맞추기',`${egg?'빈 공간에 달걀을 깨 넣고 뚜껑을 덮어 흰자가 익을 때까지 익힙니다.':''} 소금과 후추로 간을 맞추고 감자 중심까지 부드럽게 익으면 완성합니다.`,120)];
+    case 'pancake': return [prep,step('반죽 만들기','부침가루 또는 밀가루에 물을 조금씩 넣어 묽은 반죽을 만듭니다. 김치나 채소를 넣고 재료에 반죽이 얇게 묻도록 섞습니다.',90),step('앞면 굽기','팬을 중불로 예열하고 식용유를 넉넉히 두릅니다. 반죽을 얇고 넓게 펴서 가장자리가 바삭해질 때까지 2~3분 굽습니다.',180),step('뒤집어 마무리','뒤집어서 반대쪽도 노릇하게 굽습니다. 가운데 반죽까지 익었는지 확인하고 기름을 빼 잠시 식힌 뒤 먹습니다.',180)];
+    case 'pasta': return [prep,step('면 삶기','냄비에 물을 끓여 소금을 넣고 파스타를 포장지 표시 시간보다 1분 짧게 삶습니다. 면수는 반 컵 남겨 둡니다.',480),step('향 내기','팬에 올리브유나 식용유를 두르고 마늘을 약불에서 천천히 볶습니다. 마늘이 갈색으로 타기 전에 토마토나 채소를 넣어 익힙니다.',180),step('면과 소스 섞기','삶은 면과 면수 2~3큰술을 팬에 넣고 1분간 섞습니다. 소금과 후추로 간하고 치즈가 있으면 마지막에 뿌려 마무리합니다.',90)];
+    case 'noodleSoup': return [prep,step('국물 끓이기','냄비에 물을 붓고 제품 조리법에 맞춰 국물 양념을 풀어 끓입니다. 채소 중 단단한 재료를 먼저 넣어 2분 익힙니다.',180),step('면 넣기','면을 넣고 포장지에 표시된 시간에 맞춰 끓입니다. 면이 뭉치지 않도록 젓가락으로 풀어 주세요.',240),step('마지막 재료 익히기','달걀·잎채소·두부처럼 빨리 익는 재료를 넣고 마저 끓입니다. 고기나 해산물이 있다면 속까지 완전히 익었는지 확인합니다.',90)];
+    case 'noodleStir': return [prep,step('면 준비','면을 제품 표시대로 삶거나 불린 뒤 물기를 빼 둡니다. 너무 퍼지지 않도록 표시 시간보다 약간 짧게 익힙니다.',240),step('건더기 볶기',`팬에 기름을 두르고 ${protein||''}과 ${veg.join(', ')||'채소'}를 넣어 익힙니다. 생고기와 해산물은 완전히 익혀 주세요.`,180),step('면과 양념 섞기',`면을 넣고 ${soy?'간장과 물 1큰술':'보유한 양념'}을 더해 센 불에서 빠르게 섞습니다. 면에 양념이 고루 묻으면 불을 끕니다.`,90)];
+    case 'stew': return [prep,step('향채 볶기','냄비에 기름을 조금 두르고 양파와 마늘이 있으면 1분 볶아 향을 냅니다. 기름이 없다면 물을 조금 넣고 끓여도 됩니다.',90),step('국물 끓이기',`물 350~450ml를 붓고 ${doenjang?'된장을 풀어':'김치나 준비한 양념을 넣어'} 끓입니다. 감자·당근처럼 단단한 재료를 먼저 넣습니다.`,300),step('나머지 재료 익히기','두부와 잎채소 등 나머지 재료를 넣고 3~5분 더 끓입니다. 가장 두꺼운 재료가 충분히 익었는지 확인하고 간을 조절합니다.',240)];
+    case 'soup': return [prep,step('국물 베이스 만들기',`냄비에 물 450ml를 붓고 끓입니다. ${doenjang?'된장을 물에 풀어':'간장이나 소금으로 기본 간을'} 맞춥니다.`,180),step('단단한 재료 익히기','감자·당근·양파 등 단단한 재료부터 넣고 4~5분 끓입니다. 끓어 넘치지 않도록 중불을 유지합니다.',300),step('마지막 재료 넣기','두부와 잎채소, 달걀처럼 빨리 익는 재료를 넣고 2~3분 더 끓입니다. 재료가 익고 국물 간이 맞으면 불을 끕니다.',180)];
+    case 'steam': return [prep,step('용기에 담기','전자레인지 사용 가능 용기에 재료를 담고 물 1~2큰술을 더합니다. 뚜껑은 완전히 밀폐하지 말고 증기가 빠질 틈을 둡니다.',30),step('나누어 가열하기','700W 기준 1분 가열한 뒤 꺼내 상태를 확인하고 섞습니다. 이후 30~60초씩 추가 가열합니다. 용기와 증기가 매우 뜨거우니 조심하세요.',90),step('익힘 확인','가장 두꺼운 재료를 잘라 중심까지 뜨거운지 확인합니다. 달걀이나 고기 등은 완전히 익혀야 하며 덜 익었다면 30초씩 추가 가열합니다.',60)];
+    default: return [prep,step('재료 익히기',`팬을 중불로 예열하고 ${fry} 손질한 재료를 넣어 익힙니다. 단단한 재료부터 넣어 주세요.`,180),step('함께 조리하기','재료가 타지 않도록 중간중간 저어 주고, 팬이 마르면 물을 한 큰술씩 보충합니다.',180),step('간 맞추기',`${seasonText}으로 조금씩 간을 맞춥니다. 재료의 가장 두꺼운 부분까지 충분히 익었는지 확인하고 마무리합니다.`,60)];
+  }
 }
 
-export function matchRecipes({ ingredients = [], seasonings = [], tool = '프라이팬', prefer = [] } = {}) {
-  const all = cleanItems(ingredients.filter(x => typeof x === 'string' || x?.status !== 'rejected'));
-  const pantry = cleanItems(seasonings);
-  if (!all.length) return [];
-
-  const preferred = cleanItems(prefer);
-  const ranked = [...all].sort((a, b) =>
-    Number(preferred.some(p => normalizeIngredient(p) === normalizeIngredient(b))) -
-    Number(preferred.some(p => normalizeIngredient(p) === normalizeIngredient(a)))
-  );
-  const veg = pick(ranked, ['파프리카','양파','당근','애호박','호박','버섯','브로콜리','양배추','시금치','토마토','가지','대파','부추','콩나물','숙주','배추','청경채']);
-  const egg = first(ranked, ['계란','달걀']);
-  const rice = first(ranked, ['밥']);
-  const sausage = first(ranked, ['소시지','햄']);
-  const tofu = first(ranked, ['두부']);
-  const kimchi = first(ranked, ['김치']);
-  const noodles = first(ranked, ['라면','우동','국수','면']);
-  const potato = first(ranked, ['감자','고구마']);
-  const protein = first(ranked, ['참치','닭','돼지','소고기','새우','오징어','생선']);
-  const items = [];
-  const categoryByKind = { friedRice:'rice', sausageVeg:'stir-fry', eggVeg:'egg-dish', tofuKimchi:'tofu-kimchi', noodle:'noodle', noodleSoup:'noodle-soup', potato:'potato-dish', simpleVeg:'stir-fry', soup:'soup', panSteam:'steam', panBraised:'braise', potStew:'stew', microwave:'steam' };
-  const add = (kind, title, summary, used) => {
-    const chosen = cleanItems(used);
-    if (chosen.length < 2) return;
-    const key = chosen.map(normalizeIngredient).sort().join('|');
-    const category = categoryByKind[kind] || kind;
-    if (items.some(x => x.key === key || x.title === title)) return;
-    items.push({ key, kind, category, title, summary, used: chosen });
-  };
-
-  if (tool === '프라이팬') {
-    if (rice && (egg || sausage || protein || veg.length)) {
-      const used = [rice, egg, sausage || protein, ...veg.slice(0, 2)].filter(Boolean);
-      const main = sausage || protein || egg || veg[0];
-      add('friedRice', `${main} 볶음밥`, '밥과 냉장고 재료를 한 팬에 볶는 간단한 한 그릇', used);
-    }
-    if (sausage && veg.length) add('sausageVeg', `${veg[0]} ${sausage} 볶음`, '소시지와 남은 채소를 함께 볶아 밥반찬으로 먹기 좋은 메뉴', [sausage, ...veg.slice(0, 3)]);
-    if (tofu && kimchi) add('tofuKimchi', '두부김치', '두부와 김치를 팬 하나로 데워 만드는 간단한 반찬 겸 한 끼', [tofu, kimchi, ...veg.slice(0, 1)]);
-    if (egg && veg.length) add('eggVeg', `${veg[0]} 달걀 볶음`, '채소와 달걀을 부드럽게 익혀 밥과 곁들이기 좋은 메뉴', [egg, ...veg.slice(0, 3)]);
-    if (noodles) add('noodle', `${noodles} 채소 볶음면`, '면과 남은 채소를 함께 볶는 간단한 면 요리', [noodles, sausage || protein || egg, ...veg.slice(0, 2)].filter(Boolean));
-    if (potato && (egg || sausage || veg.length)) add('potato', `${potato} ${sausage || egg || veg[0]} 볶음`, '감자를 먼저 익힌 뒤 다른 재료와 마무리하는 든든한 메뉴', [potato, sausage || egg || protein, ...veg.slice(0, 2)].filter(Boolean));
-    if (veg.length >= 2) add('simpleVeg', `${veg[0]} ${veg[1]} 볶음`, '남은 채소를 익는 순서에 맞춰 볶는 가장 간단한 메뉴', veg.slice(0, 4));
-  } else if (tool === '냄비') {
-    if (noodles) add('noodleSoup', `${veg[0] ? veg[0] + ' ' : ''}${noodles}`, '냄비 하나로 끓이는 면 요리', [noodles, ...veg.slice(0, 2), tofu || egg || sausage].filter(Boolean));
-    if (tofu && (kimchi || veg.length)) add('soup', kimchi ? '두부 김치찌개' : '두부 채소국', '두부와 냉장고 채소를 넣고 끓이는 한 냄비 국물 요리', [tofu, kimchi, ...veg.slice(0, 2)].filter(Boolean));
-    if (potato && veg.length) add('soup', hasSeasoning(pantry, ['된장']) ? `${potato} ${veg[0]} 된장국` : `${potato} ${veg[0]} 맑은국`, '감자와 남은 채소를 넣어 끓이는 간단한 국', [potato, ...veg.slice(0, 2)]);
-    if (egg && veg.length) add('soup', `${veg[0]} 달걀국`, '채소를 끓인 뒤 달걀을 풀어 넣는 간단한 국', [egg, ...veg.slice(0, 2)]);
-    if (veg.length >= 2) add('soup', `${veg[0]} ${veg[1]} 채소국`, '남은 채소를 활용해 끓이는 기본 채소국', veg.slice(0, 4));
-  } else {
-    if (egg && veg.length) add('microwave', `${veg[0]} 달걀찜`, '전자레인지용 용기 하나로 만드는 간단한 달걀찜', [egg, ...veg.slice(0, 2)]);
-    if (tofu && veg.length) add('microwave', `${tofu} ${veg[0]} 간편찜`, '두부와 채소를 담아 짧게 나누어 익히는 메뉴', [tofu, ...veg.slice(0, 2)]);
-    if (potato) add('microwave', `${potato} 간편 익힘`, '감자를 얇게 썰어 전자레인지로 익히는 간단한 메뉴', [potato, ...veg.slice(0, 2)]);
-  }
-
-  const preferredInPantry = preferred.filter(p => all.some(x => normalizeIngredient(x) === normalizeIngredient(p)));
-  const matchesPreference = recipe => !preferredInPantry.length || recipe.used.some(x =>
-    preferredInPantry.some(p => normalizeIngredient(x) === normalizeIngredient(p))
-  );
-  // 선호 재료가 포함된 메뉴를 우선 노출하고, 선호 재료가 여러 개면 더 많이 포함한 메뉴를 앞에 둡니다.
-  const preferenceScore = recipe => preferredInPantry.filter(p =>
-    recipe.used.some(x => normalizeIngredient(x) === normalizeIngredient(p))
-  ).length;
-  const rankedCandidates = items.filter(matchesPreference)
-    .sort((a, b) => preferenceScore(b) - preferenceScore(a));
-  // 추천 3개는 같은 조리 방식의 재료명만 바꾼 메뉴가 되지 않도록 서로 다른 메뉴 유형을 우선합니다.
-  const recipes = [];
-  const usedCategories = new Set();
-  for (const candidate of rankedCandidates) {
-    if (usedCategories.has(candidate.category)) continue;
-    recipes.push(candidate);
-    usedCategories.add(candidate.category);
-    if (recipes.length === 3) break;
-  }
-
-  // 기존 조합으로 3개가 채워지지 않으면, 먼저 먹을 재료를 반드시 포함한 현실적인 기본 조리법으로 보충합니다.
-  const mainIngredient = preferredInPantry[0] || ranked[0];
-  const otherIngredients = ranked.filter(x => normalizeIngredient(x) !== normalizeIngredient(mainIngredient));
-  const fallbackUsed = cleanItems([mainIngredient, ...otherIngredients.slice(0, 2)]);
-  const fallbackPlans = tool === '냄비'
-    ? [
-        { kind: 'soup', suffix: '국', summary: '선택한 재료를 넣고 끓이는 기본 국물 요리' },
-        { kind: 'potStew', suffix: '조림', summary: '물과 양념을 넣고 재료를 익혀 만드는 조림' },
-        { kind: 'potStew', suffix: '찌개', summary: '재료와 국물을 함께 끓이는 한 냄비 요리' }
-      ]
-    : tool === '프라이팬'
-    ? [
-        { kind: 'simpleVeg', suffix: '볶음', summary: '팬 하나로 재료를 익혀 만드는 볶음 요리' },
-        { kind: 'panSteam', suffix: '찜', summary: '물을 조금 넣고 뚜껑을 덮어 익히는 찜 요리' },
-        { kind: 'panBraised', suffix: '조림', summary: '물을 조금 넣고 졸여 만드는 조림 요리' }
-      ]
-    : [
-        { kind: 'microwave', suffix: '찜', summary: '전자레인지용 용기 하나로 만드는 찜 요리' },
-        { kind: 'microwave', suffix: '재료찜', summary: '선택한 재료를 용기 하나로 익히는 찜 요리' },
-        { kind: 'microwave', suffix: '채소찜', summary: '선택한 채소를 용기 하나로 익히는 요리' }
-      ];
-
-  for (const plan of fallbackPlans) {
-    if (recipes.length >= 3) break;
-    const title = fallbackUsed.length > 1
-      ? `${fallbackUsed[0]} ${fallbackUsed[1]} ${plan.suffix}`
-      : `${fallbackUsed[0]} ${plan.suffix}`;
-    const fallbackCategory = ({ simpleVeg:'stir-fry', panSteam:'steam', panBraised:'braise', soup:'soup', potStew:'stew', microwave:'steam' })[plan.kind] || plan.kind;
-    if (recipes.some(x => x.title === title || x.category === fallbackCategory)) continue;
-    recipes.push({
-      kind: plan.kind,
-      category: fallbackCategory,
-      key: fallbackUsed.map(normalizeIngredient).sort().join('|') + '|' + plan.kind,
-      title,
-      summary: plan.summary,
-      used: fallbackUsed
+function buildCandidates(items, seasonings, tool) {
+  const candidates = [];
+  const add = (rule) => {
+    if (!rule.when()) return;
+    const used = cleanItems(rule.used());
+    if (used.length < (rule.minItems || 2)) return;
+    if (!used.some(x => items.some(i => same(i,x)))) return;
+    candidates.push({
+      family:rule.family, cuisine:rule.cuisine, method:rule.method, kind:rule.kind,
+      title:rule.title, summary:rule.summary, used,
+      score:rule.baseScore || 0,
+      tool
     });
+  };
+  const g = key => group(items,key);
+  const hasG = key => g(key).length>0;
+  const veg = vegetables(items);
+  const rice=g('rice')[0], egg=g('egg')[0], kimchi=g('kimchi')[0], tofu=g('tofu')[0];
+  const sausage=g('sausage')[0], tuna=g('tuna')[0], potato=g('potato')[0];
+  const tomato=g('tomato')[0], pasta=g('pasta')[0], noodles=g('noodles')[0];
+  const flour=g('flour')[0], chicken=g('chicken')[0], pork=g('pork')[0], beef=g('beef')[0];
+  const hasOil=hasSeason(seasonings,['식용유','올리브유']);
+  const hasSoy=hasSeason(seasonings,['간장']);
+  const hasGochu=hasSeason(seasonings,['고추장','고춧가루']);
+  const hasMayo=hasSeason(seasonings,['마요네즈']);
+  const hasKetchup=hasSeason(seasonings,['케첩']);
+  const hasGarlic=hasSeason(seasonings,['마늘','다진마늘']);
+  const hasDoenjang=hasSeason(seasonings,['된장']);
+  const hasVinegar=hasSeason(seasonings,['식초']);
+  const hasCurry=hasSeason(seasonings,['카레','카레가루','카레블록']);
+  const canPan=tool==='프라이팬';
+  const canPot=tool==='냄비';
+  const canMicro=tool==='전자레인지용 머그컵';
+
+  if(canPan) {
+    add({family:'kimchi-fried-rice',cuisine:'한식',method:'볶음',kind:'kimchiRice',title:'김치볶음밥',summary:'김치의 감칠맛을 밥에 입혀 한 팬으로 만드는 한 그릇 요리',when:()=>!!(rice&&kimchi),used:()=>[rice,kimchi,egg,...g('greens').slice(0,1)],baseScore:7});
+    add({family:'egg-fried-rice',cuisine:'중식',method:'볶음',kind:'eggRice',title:'계란볶음밥',summary:'달걀을 먼저 익힌 뒤 밥알을 고슬하게 볶는 기본 볶음밥',when:()=>!!(rice&&egg),used:()=>[rice,egg,...g('greens').slice(0,1),...g('onion').slice(0,1)],baseScore:6});
+    add({family:'omurice',cuisine:'일식·경양식',method:'볶음·부침',kind:'omurice',title:'오므라이스',summary:'케첩 볶음밥에 부드럽게 익힌 달걀을 올리는 메뉴',when:()=>!!(rice&&egg&&hasKetchup),used:()=>[rice,egg,...veg.slice(0,2)],baseScore:7});
+    add({family:'tomato-egg',cuisine:'중식',method:'볶음',kind:'tomatoEgg',title:'토마토 달걀볶음',summary:'토마토의 산뜻한 즙과 달걀을 함께 익히는 중국 가정식',when:()=>!!(tomato&&egg),used:()=>[tomato,egg,...g('greens').slice(0,1)],baseScore:7});
+    add({family:'tofu-kimchi',cuisine:'한식',method:'볶음·데침',kind:'tofuKimchi',title:'두부김치',summary:'볶은 김치와 따뜻하게 데운 두부를 곁들이는 한식',when:()=>!!(tofu&&kimchi),used:()=>[tofu,kimchi,...g('pork').slice(0,1)],baseScore:7});
+    add({family:'tuna-rice',cuisine:'한식·퓨전',method:'비빔',kind:'tunaRice',title:'참치마요 덮밥',summary:'참치와 마요네즈를 밥에 곁들이는 간단한 덮밥',when:()=>!!(rice&&tuna&&hasMayo),used:()=>[rice,tuna,...veg.slice(0,1)],baseScore:7});
+    add({family:'sausage-stir',cuisine:'한식·중식',method:'볶음',kind:'sausageStir',title:'소시지 채소볶음',summary:'소시지와 채소를 익는 순서대로 볶는 밥반찬',when:()=>!!(sausage&&veg.length),used:()=>[sausage,...veg.slice(0,3)],baseScore:3});
+    add({family:'potato-hash',cuisine:'서양식',method:'팬구이',kind:'potatoHash',title:'감자 해시브라운 스타일 팬구이',summary:'얇게 썬 감자를 노릇하게 굽고 채소나 달걀을 곁들이는 메뉴',when:()=>!!(potato&&(egg||sausage||veg.length)),used:()=>[potato,egg,sausage,...veg.slice(0,1)],baseScore:5});
+    add({family:'kimchi-pancake',cuisine:'한식',method:'부침',kind:'pancake',title:'김치전',summary:'김치와 부침가루로 가장자리를 바삭하게 부치는 전',when:()=>!!(kimchi&&flour),used:()=>[kimchi,flour,...g('greens').slice(0,1)],baseScore:7});
+    add({family:'vegetable-pancake',cuisine:'한식',method:'부침',kind:'pancake',title:'채소전',summary:'남은 채소를 잘게 썰어 얇게 부치는 간단한 전',when:()=>!!(flour&&veg.length>=2),used:()=>[flour,...veg.slice(0,3)],baseScore:4});
+    add({family:'garlic-pasta',cuisine:'이탈리아식',method:'오일 파스타',kind:'pasta',title:'알리오 올리오',summary:'마늘과 오일로 면에 향을 입히는 기본 파스타',when:()=>!!(pasta&&hasGarlic&&hasOil),used:()=>[pasta,...g('greens').slice(0,1)],baseScore:8});
+    add({family:'tomato-pasta',cuisine:'이탈리아식',method:'토마토 파스타',kind:'pasta',title:'토마토 파스타',summary:'토마토를 익혀 간단한 소스를 만들어 면과 버무리는 파스타',when:()=>!!(pasta&&tomato&&(hasGarlic||hasOil)),used:()=>[pasta,tomato,...g('mushroom').slice(0,1)],baseScore:8});
+    add({family:'soy-noodle',cuisine:'동아시아식',method:'볶음면',kind:'noodleStir',title:'간장 채소볶음면',summary:'면과 채소를 간장으로 빠르게 볶아내는 한 팬 면 요리',when:()=>!!(noodles&&!same(noodles,'라면')&&hasSoy&&veg.length),used:()=>[noodles,...veg.slice(0,3)],baseScore:5});
+    add({family:'chicken-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'닭고기 채소볶음',summary:'닭고기와 채소를 한 팬에서 충분히 익혀 만드는 볶음',when:()=>!!(chicken&&veg.length),used:()=>[chicken,...veg.slice(0,3)],baseScore:6});
+    add({family:'pork-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'돼지고기 양파볶음',summary:'돼지고기와 양파를 익혀 밥반찬으로 먹는 간단한 볶음',when:()=>!!(pork&&g('onion').length),used:()=>[pork,...g('onion').slice(0,1),...g('pepper').slice(0,1)],baseScore:6});
+    add({family:'curry-rice',cuisine:'일본식',method:'카레',kind:'stew',title:'채소 카레',summary:'카레와 채소를 부드럽게 끓여 밥과 곁들이는 메뉴',when:()=>!!(hasCurry&&veg.length>=1),used:()=>[...veg.slice(0,3),potato].filter(Boolean),baseScore:7});
+  }
+  if(canPot) {
+    add({family:'ramen',cuisine:'한국식',method:'국물면',kind:'noodleSoup',title:'채소 달걀 라면',summary:'봉지라면에 채소와 달걀을 더해 한 냄비로 끓이는 메뉴',when:()=>!!(noodles&&has(items,['라면'])&&(egg||veg.length)),used:()=>[noodles,egg,...veg.slice(0,2)],baseScore:7});
+    add({family:'udon-soup',cuisine:'일식',method:'국물면',kind:'noodleSoup',title:'채소 우동',summary:'우동 면과 채소를 맑은 국물에 끓이는 간단한 면 요리',when:()=>!!(noodles&&has(items,['우동'])&&veg.length),used:()=>[noodles,...veg.slice(0,3)],baseScore:7});
+    add({family:'tofu-stew',cuisine:'한식',method:'찌개',kind:'stew',title:hasDoenjang?'두부 된장찌개':'두부 채소찌개',summary:'두부와 채소를 넣고 한 냄비에서 끓이는 찌개',when:()=>!!(tofu&&(kimchi||hasDoenjang)&&veg.length),used:()=>[tofu,kimchi,...veg.slice(0,2)],baseScore:7});
+    add({family:'potato-soup',cuisine:'한식',method:'국',kind:'soup',title:'감자 채소국',summary:'감자와 채소를 푹 끓여 담백하게 만드는 국',when:()=>!!(potato&&veg.length>=1),used:()=>[potato,...veg.slice(0,2)],baseScore:4});
+    add({family:'egg-drop',cuisine:'중식풍',method:'국',kind:'soup',title:'달걀 채소국',summary:'채소 국물에 달걀물을 풀어 부드럽게 익히는 국',when:()=>!!(egg&&veg.length>=1),used:()=>[egg,...veg.slice(0,2)],baseScore:5});
+    add({family:'curry-stew',cuisine:'일본식',method:'카레',kind:'stew',title:'일본식 채소 카레',summary:'카레와 채소를 냄비에서 천천히 익혀 밥과 먹는 요리',when:()=>!!(hasCurry&&veg.length),used:()=>[...veg.slice(0,3),potato].filter(Boolean),baseScore:8});
+    add({family:'tomato-stew',cuisine:'지중해식',method:'토마토 스튜',kind:'stew',title:'토마토 채소 스튜',summary:'토마토와 채소를 뭉근히 끓이는 담백한 서양식 스튜',when:()=>!!(tomato&&veg.length>=2),used:()=>[tomato,...veg.slice(0,3)],baseScore:6});
+    add({family:'miso-soup',cuisine:'일식',method:'맑은 국',kind:'soup',title:'두부 미소풍 국',summary:'된장과 두부, 채소를 넣어 가볍게 끓이는 국',when:()=>!!(tofu&&hasDoenjang&&veg.length),used:()=>[tofu,...veg.slice(0,2)],baseScore:5});
+  }
+  if(canMicro) {
+    add({family:'steamed-egg',cuisine:'한식',method:'전자레인지 찜',kind:'steam',title:'전자레인지 달걀찜',summary:'달걀물에 물을 섞어 용기 하나로 익히는 부드러운 찜',when:()=>!!egg,used:()=>[egg,...g('greens').slice(0,1)],baseScore:6});
+    add({family:'steamed-potato',cuisine:'서양식',method:'전자레인지 익힘',kind:'steam',title:'전자레인지 감자찜',summary:'감자를 얇게 썰어 수분을 더해 익히는 간단한 곁들임',when:()=>!!potato,used:()=>[potato],minItems:1,baseScore:4});
+    add({family:'tofu-steam',cuisine:'동아시아식',method:'전자레인지 찜',kind:'steam',title:'두부 채소찜',summary:'두부와 채소를 담아 수분으로 익히는 간편 찜',when:()=>!!(tofu&&veg.length),used:()=>[tofu,...veg.slice(0,2)],baseScore:5});
+  }
+  return candidates;
+}
+
+export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',prefer=[]}={}) {
+  const all=cleanItems(ingredients.filter(x=>typeof x==='string'||x?.status!=='rejected'));
+  const pantry=cleanItems(seasonings);
+  if(!all.length)return [];
+  const preferred=cleanItems(prefer).filter(p=>all.some(x=>same(x,p)));
+  const candidates=buildCandidates(all,pantry,tool);
+  const ranked=candidates.map(candidate=>{
+    const pref=preferenceScore(candidate.used,preferred);
+    const matched=candidate.used.length;
+    return {...candidate,score:candidate.score+pref*100+Math.min(matched,4)*2};
+  }).sort((a,b)=>b.score-a.score);
+
+  // 한 메뉴군의 이름만 바꾼 추천을 방지: 요리 계열·조리법·주요 재료 구성을 동시에 비교합니다.
+  const selected=[];
+  const usedFamilies=new Set(),usedMethods=new Set(),usedCuisines=new Set(),usedMainIngredients=new Set();
+  const diversityCost=(candidate)=>{
+    let cost=0;
+    if(usedFamilies.has(candidate.family))cost+=1000;
+    if(usedMethods.has(candidate.method))cost+=10;
+    if(usedCuisines.has(candidate.cuisine))cost+=6;
+    const main=candidate.used[0];
+    if(usedMainIngredients.has(norm(main)))cost+=18;
+    return cost;
+  };
+  while(selected.length<3&&ranked.length) {
+    let bestIndex=-1,bestScore=-Infinity;
+    for(let i=0;i<ranked.length;i++){
+      const c=ranked[i];
+      if(usedFamilies.has(c.family))continue;
+      const score=c.score-diversityCost(c);
+      if(score>bestScore){bestScore=score;bestIndex=i;}
+    }
+    if(bestIndex<0)break;
+    const [chosen]=ranked.splice(bestIndex,1);
+    selected.push(chosen);
+    usedFamilies.add(chosen.family);
+    usedMethods.add(chosen.method);
+    usedCuisines.add(chosen.cuisine);
+    usedMainIngredients.add(norm(chosen.used[0]));
   }
 
-  return recipes.slice(0, 3).map((recipe, index) => ({
-    id: `pantry-${index}-${recipe.kind}-${recipe.key.replace(/[^a-z0-9가-힣|]/gi, '')}`,
-    title: recipe.title,
-    summary: recipe.summary,
-    cookTime: recipe.kind === 'soup' ? 15 : (recipe.kind === 'noodle' || recipe.kind === 'noodleSoup') ? 12 : recipe.kind === 'friedRice' ? 12 : 10,
+  // 조합이 제한적일 때 억지로 이름만 바꾼 가짜 메뉴를 만들지 않습니다.
+  return selected.map((recipe,index)=>({
+    id:`pantry-${index}-${recipe.family}-${recipe.used.map(norm).sort().join('-').replace(/[^a-z0-9가-힣-]/gi,'')}`,
+    title:recipe.title,
+    summary:recipe.summary,
+    cookTime:recipe.kind==='pasta'?18:recipe.kind==='stew'||recipe.kind==='soup'?15:recipe.kind==='noodleSoup'?10:recipe.kind==='pancake'?12:10,
     tool,
-    required: recipe.used.map(name => ({ name, qty: 1 })),
-    seasonings: pantry.map(name => ({ name, qty: 1 })),
-    optional: [],
-    steps: recipe.steps || makeSteps(recipe.kind, recipe.used, pantry),
-    why: `보유 재료 ${recipe.used.join('·')} 활용${preferred.length ? ' · 먼저 먹고 싶은 재료 반영' : ''}`,
-    source: { type: '재료 조합 추천', name: '한끼어때 간단 레시피', verified: false }
+    required:recipe.used.map(name=>({name,qty:1})),
+    seasonings:pantry.map(name=>({name,qty:1})),
+    optional:[],
+    steps:makeSteps(recipe.kind,recipe.used,pantry),
+    why:`${recipe.cuisine} · ${recipe.method}${preferred.length&&recipe.used.some(x=>preferred.some(p=>same(x,p)))?' · 먼저 먹을 재료 우선 반영':''} · 보유 재료 ${recipe.used.join('·')} 활용`,
+    source:{type:'재료 조합 추천',name:'한끼어때 레시피 조합 엔진',verified:false}
   }));
 }
