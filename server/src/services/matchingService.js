@@ -124,6 +124,7 @@ function buildCandidates(items, seasonings, tool) {
   const rice=g('rice')[0], egg=g('egg')[0], kimchi=g('kimchi')[0], tofu=g('tofu')[0];
   const sausage=g('sausage')[0], tuna=g('tuna')[0], potato=g('potato')[0];
   const tomato=g('tomato')[0], pasta=g('pasta')[0], noodles=g('noodles')[0];
+  const ramen=first(items,['라면']), udon=first(items,['우동']);
   const flour=g('flour')[0], chicken=g('chicken')[0], pork=g('pork')[0], beef=g('beef')[0];
   const hasOil=hasSeason(seasonings,['식용유','올리브유']);
   const hasSoy=hasSeason(seasonings,['간장']);
