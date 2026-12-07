@@ -109,7 +109,7 @@ function buildCandidates(items, seasonings, tool) {
   const add = (rule) => {
     if (!rule.when()) return;
     const used = cleanItems(rule.used());
-    if (used.length < (rule.minItems || 2)) return;
+    if (used.length < (rule.minItems ?? 2)) return;
     if (!used.some(x => items.some(i => same(i,x)))) return;
     candidates.push({
       family:rule.family, cuisine:rule.cuisine, method:rule.method, kind:rule.kind,
@@ -133,7 +133,8 @@ function buildCandidates(items, seasonings, tool) {
   const hasGarlic=hasSeason(seasonings,['마늘','다진마늘']);
   const hasDoenjang=hasSeason(seasonings,['된장']);
   const hasVinegar=hasSeason(seasonings,['식초']);
-  const hasCurry=hasSeason(seasonings,['카레','카레가루','카레블록']);
+  const curryIngredient=firstGroup(items,'curry');
+  const hasCurry=hasSeason(seasonings,['카레','카레가루','카레블록'])||!!curryIngredient;
   const canPan=tool==='프라이팬';
   const canPot=tool==='냄비';
   const canMicro=tool==='전자레인지용 머그컵';
@@ -146,28 +147,28 @@ function buildCandidates(items, seasonings, tool) {
     add({family:'tofu-kimchi',cuisine:'한식',method:'볶음·데침',kind:'tofuKimchi',title:'두부김치',summary:'볶은 김치와 따뜻하게 데운 두부를 곁들이는 한식',when:()=>!!(tofu&&kimchi),used:()=>[tofu,kimchi,...g('pork').slice(0,1)],baseScore:7});
     add({family:'tuna-rice',cuisine:'한식·퓨전',method:'비빔',kind:'tunaRice',title:'참치마요 덮밥',summary:'참치와 마요네즈를 밥에 곁들이는 간단한 덮밥',when:()=>!!(rice&&tuna&&hasMayo),used:()=>[rice,tuna,...veg.slice(0,1)],baseScore:7});
     add({family:'sausage-stir',cuisine:'한식·중식',method:'볶음',kind:'sausageStir',title:'소시지 채소볶음',summary:'소시지와 채소를 익는 순서대로 볶는 밥반찬',when:()=>!!(sausage&&veg.length),used:()=>[sausage,...veg.slice(0,3)],baseScore:3});
-    add({family:'potato-hash',cuisine:'서양식',method:'팬구이',kind:'potatoHash',title:'감자 해시브라운 스타일 팬구이',summary:'얇게 썬 감자를 노릇하게 굽고 채소나 달걀을 곁들이는 메뉴',when:()=>!!(potato&&(egg||sausage||veg.length)),used:()=>[potato,egg,sausage,...veg.slice(0,1)],baseScore:5});
+    add({family:'potato-hash',cuisine:'서양식',method:'팬구이',kind:'potatoHash',title:'감자채 팬구이',summary:'얇게 썬 감자를 노릇하게 굽고 채소나 달걀을 곁들이는 메뉴',when:()=>!!(potato&&(egg||sausage||veg.length)),used:()=>[potato,egg,sausage,...veg.slice(0,1)],baseScore:5});
     add({family:'kimchi-pancake',cuisine:'한식',method:'부침',kind:'pancake',title:'김치전',summary:'김치와 부침가루로 가장자리를 바삭하게 부치는 전',when:()=>!!(kimchi&&flour),used:()=>[kimchi,flour,...g('greens').slice(0,1)],baseScore:7});
     add({family:'vegetable-pancake',cuisine:'한식',method:'부침',kind:'pancake',title:'채소전',summary:'남은 채소를 잘게 썰어 얇게 부치는 간단한 전',when:()=>!!(flour&&veg.length>=2),used:()=>[flour,...veg.slice(0,3)],baseScore:4});
-    add({family:'garlic-pasta',cuisine:'이탈리아식',method:'오일 파스타',kind:'pasta',title:'알리오 올리오',summary:'마늘과 오일로 면에 향을 입히는 기본 파스타',when:()=>!!(pasta&&hasGarlic&&hasOil),used:()=>[pasta,...g('greens').slice(0,1)],baseScore:8});
+    add({family:'garlic-pasta',cuisine:'이탈리아식',method:'오일 파스타',kind:'pasta',title:'알리오 올리오',summary:'마늘과 오일로 면에 향을 입히는 기본 파스타',when:()=>!!(pasta&&hasGarlic&&hasOil),used:()=>[pasta,...g('greens').slice(0,1)],minItems:1,baseScore:8});
     add({family:'tomato-pasta',cuisine:'이탈리아식',method:'토마토 파스타',kind:'pasta',title:'토마토 파스타',summary:'토마토를 익혀 간단한 소스를 만들어 면과 버무리는 파스타',when:()=>!!(pasta&&tomato&&(hasGarlic||hasOil)),used:()=>[pasta,tomato,...g('mushroom').slice(0,1)],baseScore:8});
     add({family:'soy-noodle',cuisine:'동아시아식',method:'볶음면',kind:'noodleStir',title:'간장 채소볶음면',summary:'면과 채소를 간장으로 빠르게 볶아내는 한 팬 면 요리',when:()=>!!(noodles&&!same(noodles,'라면')&&hasSoy&&veg.length),used:()=>[noodles,...veg.slice(0,3)],baseScore:5});
     add({family:'chicken-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'닭고기 채소볶음',summary:'닭고기와 채소를 한 팬에서 충분히 익혀 만드는 볶음',when:()=>!!(chicken&&veg.length),used:()=>[chicken,...veg.slice(0,3)],baseScore:6});
     add({family:'pork-stir',cuisine:'중식풍',method:'볶음',kind:'sausageStir',title:'돼지고기 양파볶음',summary:'돼지고기와 양파를 익혀 밥반찬으로 먹는 간단한 볶음',when:()=>!!(pork&&g('onion').length),used:()=>[pork,...g('onion').slice(0,1),...g('pepper').slice(0,1)],baseScore:6});
-    add({family:'curry-rice',cuisine:'일본식',method:'카레',kind:'stew',title:'채소 카레',summary:'카레와 채소를 부드럽게 끓여 밥과 곁들이는 메뉴',when:()=>!!(hasCurry&&veg.length>=1),used:()=>[...veg.slice(0,3),potato].filter(Boolean),baseScore:7});
+    add({family:'curry-rice',cuisine:'일본식',method:'카레',kind:'stew',title:'채소 카레',summary:'카레와 채소를 부드럽게 끓여 밥과 곁들이는 메뉴',when:()=>!!(hasCurry&&veg.length>=1),used:()=>[...veg.slice(0,3),potato,curryIngredient].filter(Boolean),minItems:1,baseScore:7});
   }
   if(canPot) {
-    add({family:'ramen',cuisine:'한국식',method:'국물면',kind:'noodleSoup',title:'채소 달걀 라면',summary:'봉지라면에 채소와 달걀을 더해 한 냄비로 끓이는 메뉴',when:()=>!!(noodles&&has(items,['라면'])&&(egg||veg.length)),used:()=>[noodles,egg,...veg.slice(0,2)],baseScore:7});
-    add({family:'udon-soup',cuisine:'일식',method:'국물면',kind:'noodleSoup',title:'채소 우동',summary:'우동 면과 채소를 맑은 국물에 끓이는 간단한 면 요리',when:()=>!!(noodles&&has(items,['우동'])&&veg.length),used:()=>[noodles,...veg.slice(0,3)],baseScore:7});
+    add({family:'ramen',cuisine:'한국식',method:'국물면',kind:'noodleSoup',title:'채소 달걀 라면',summary:'봉지라면에 채소와 달걀을 더해 한 냄비로 끓이는 메뉴',when:()=>!!(ramen&&(egg||veg.length)),used:()=>[ramen,egg,...veg.slice(0,2)],baseScore:7});
+    add({family:'udon-soup',cuisine:'일식',method:'국물면',kind:'noodleSoup',title:'채소 우동',summary:'우동 면과 채소를 맑은 국물에 끓이는 간단한 면 요리',when:()=>!!(udon&&veg.length),used:()=>[udon,...veg.slice(0,3)],baseScore:7});
     add({family:'tofu-stew',cuisine:'한식',method:'찌개',kind:'stew',title:hasDoenjang?'두부 된장찌개':'두부 채소찌개',summary:'두부와 채소를 넣고 한 냄비에서 끓이는 찌개',when:()=>!!(tofu&&(kimchi||hasDoenjang)&&veg.length),used:()=>[tofu,kimchi,...veg.slice(0,2)],baseScore:7});
     add({family:'potato-soup',cuisine:'한식',method:'국',kind:'soup',title:'감자 채소국',summary:'감자와 채소를 푹 끓여 담백하게 만드는 국',when:()=>!!(potato&&veg.length>=1),used:()=>[potato,...veg.slice(0,2)],baseScore:4});
     add({family:'egg-drop',cuisine:'중식풍',method:'국',kind:'soup',title:'달걀 채소국',summary:'채소 국물에 달걀물을 풀어 부드럽게 익히는 국',when:()=>!!(egg&&veg.length>=1),used:()=>[egg,...veg.slice(0,2)],baseScore:5});
-    add({family:'curry-stew',cuisine:'일본식',method:'카레',kind:'stew',title:'일본식 채소 카레',summary:'카레와 채소를 냄비에서 천천히 익혀 밥과 먹는 요리',when:()=>!!(hasCurry&&veg.length),used:()=>[...veg.slice(0,3),potato].filter(Boolean),baseScore:8});
+    add({family:'curry-stew',cuisine:'일본식',method:'카레',kind:'stew',title:'일본식 채소 카레',summary:'카레와 채소를 냄비에서 천천히 익혀 밥과 먹는 요리',when:()=>!!(hasCurry&&veg.length),used:()=>[...veg.slice(0,3),potato,curryIngredient].filter(Boolean),minItems:1,baseScore:8});
     add({family:'tomato-stew',cuisine:'지중해식',method:'토마토 스튜',kind:'stew',title:'토마토 채소 스튜',summary:'토마토와 채소를 뭉근히 끓이는 담백한 서양식 스튜',when:()=>!!(tomato&&veg.length>=2),used:()=>[tomato,...veg.slice(0,3)],baseScore:6});
     add({family:'miso-soup',cuisine:'일식',method:'맑은 국',kind:'soup',title:'두부 미소풍 국',summary:'된장과 두부, 채소를 넣어 가볍게 끓이는 국',when:()=>!!(tofu&&hasDoenjang&&veg.length),used:()=>[tofu,...veg.slice(0,2)],baseScore:5});
   }
   if(canMicro) {
-    add({family:'steamed-egg',cuisine:'한식',method:'전자레인지 찜',kind:'steam',title:'전자레인지 달걀찜',summary:'달걀물에 물을 섞어 용기 하나로 익히는 부드러운 찜',when:()=>!!egg,used:()=>[egg,...g('greens').slice(0,1)],baseScore:6});
+    add({family:'steamed-egg',cuisine:'한식',method:'전자레인지 찜',kind:'steam',title:'전자레인지 달걀찜',summary:'달걀물에 물을 섞어 용기 하나로 익히는 부드러운 찜',when:()=>!!egg,used:()=>[egg,...g('greens').slice(0,1)],minItems:1,baseScore:6});
     add({family:'steamed-potato',cuisine:'서양식',method:'전자레인지 익힘',kind:'steam',title:'전자레인지 감자찜',summary:'감자를 얇게 썰어 수분을 더해 익히는 간단한 곁들임',when:()=>!!potato,used:()=>[potato],minItems:1,baseScore:4});
     add({family:'tofu-steam',cuisine:'동아시아식',method:'전자레인지 찜',kind:'steam',title:'두부 채소찜',summary:'두부와 채소를 담아 수분으로 익히는 간편 찜',when:()=>!!(tofu&&veg.length),used:()=>[tofu,...veg.slice(0,2)],baseScore:5});
   }
@@ -180,6 +181,15 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   if(!all.length)return [];
   const preferred=cleanItems(prefer).filter(p=>all.some(x=>same(x,p)));
   const candidates=buildCandidates(all,pantry,tool);
+  // 선택한 우선 재료가 해당 요리에 자연스럽게 들어갈 수 있으면 보조 재료로도 반영합니다.
+  const flexibleVegetableFamilies=new Set(['kimchi-fried-rice','egg-fried-rice','omurice','sausage-stir','potato-hash','vegetable-pancake','soy-noodle','chicken-stir','pork-stir','garlic-pasta','tomato-pasta']);
+  for(const candidate of candidates){
+    if(flexibleVegetableFamilies.has(candidate.family)){
+      for(const p of preferred){
+        if(vegWords.some(word=>norm(p).includes(norm(word)))&&!candidate.used.some(x=>same(x,p)))candidate.used.push(p);
+      }
+    }
+  }
   const ranked=candidates.map(candidate=>{
     const pref=preferenceScore(candidate.used,preferred);
     const matched=candidate.used.length;
@@ -192,8 +202,8 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   const diversityCost=(candidate)=>{
     let cost=0;
     if(usedFamilies.has(candidate.family))cost+=1000;
-    if(usedMethods.has(candidate.method))cost+=10;
-    if(usedCuisines.has(candidate.cuisine))cost+=6;
+    if(usedMethods.has(candidate.method))cost+=15;
+    if(usedCuisines.has(candidate.cuisine))cost+=10;
     const main=candidate.used[0];
     if(usedMainIngredients.has(norm(main)))cost+=18;
     return cost;
