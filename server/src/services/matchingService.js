@@ -120,7 +120,7 @@ function buildCandidates(items, seasonings, tool) {
   const add = (rule) => {
     if (!rule.when()) return;
     const used = cleanItems(rule.used());
-    if (used.length < (rule.minItems ?? 2)) return;
+    if (used.length < (rule.minItems ?? 1)) return;
     if (!used.some(x => items.some(i => same(i,x)))) return;
     candidates.push({
       family:rule.family, cuisine:rule.cuisine, method:rule.method, kind:rule.kind,
@@ -204,7 +204,7 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
   const preferred=cleanItems(prefer).filter(p=>all.some(x=>same(x,p)));
   const candidates=buildCandidates(all,pantry,tool);
   // 선택한 우선 재료가 해당 요리에 자연스럽게 들어갈 수 있으면 보조 재료로도 반영합니다.
-  const flexibleVegetableFamilies=new Set(['kimchi-fried-rice','egg-fried-rice','omurice','sausage-stir','potato-hash','vegetable-pancake','soy-noodle','chicken-stir','pork-stir','garlic-pasta','tomato-pasta','french-omelette','quesadilla','beef-pepper','garlic-shrimp']);
+  const flexibleVegetableFamilies=new Set(['kimchi-fried-rice','egg-fried-rice','omurice','sausage-stir','potato-hash','vegetable-pancake','soy-noodle','chicken-stir','pork-stir','garlic-pasta','tomato-pasta','french-omelette','quesadilla','beef-pepper','garlic-shrimp','tofu-kimchi','tomato-stew','potato-soup','egg-drop','tofu-stew','miso-soup']);
   for(const candidate of candidates){
     if(flexibleVegetableFamilies.has(candidate.family)){
       for(const p of preferred){
@@ -235,7 +235,7 @@ export function matchRecipes({ingredients=[],seasonings=[],tool='프라이팬',p
     const main=candidate.used[0];
     if(usedMainIngredients.has(norm(main)))cost+=18;
     // 재료 구성이 거의 같은 두 메뉴(예: 오므라이스와 계란볶음밥)는 동시에 뽑지 않습니다.
-    if(selected.some(existing=>ingredientSimilarity(candidate,existing)>=0.65))cost+=80;
+    if(selected.some(existing=>ingredientSimilarity(candidate,existing)>=0.8))cost+=50;
     return cost;
   };
   while(selected.length<3&&ranked.length) {
